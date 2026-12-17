@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start"
 import { listAnalyses } from "@workspace/database"
+import type { RunState } from "@workspace/database"
 import { z } from "zod"
+
+import { ago } from "./time"
 
 import {
   analysisPage,
@@ -10,14 +13,61 @@ import {
 } from "./analyses.server"
 import { requestStorage } from "./storage.server"
 
+/** A latest run as the dashboard's table shows it (spec 013, FR-031). */
+export type DashboardRun = {
+  state: RunState
+  stale: boolean
+  /** The commit mapped; null until fetching has read it. */
+  commit: string | null
+  /**
+   * In ago-words at the moment of the render (FR-032); null when the run
+   * is only a realtime change not yet read back, its times unknown rather
+   * than guessed.
+   */
+  startedAgo: string | null
+  finishedAgo: string | null
+}
+
+/** An analysis as the dashboard lists it: times already in words. */
+export type DashboardAnalysis = {
+  id: string
+  repository: string
+  latestRun: DashboardRun | null
+}
+
 /**
  * The current organization's analyses (spec 007, FR-006): one question,
  * asked with the signed-in person's token, so the policies decide whose
  * rows come back and switching organization asks it again unchanged
- * (FR-008, C-02). Signed out, it fails before any request is made.
+ * (FR-008, C-02). Signed out, it fails before any request is made. The
+ * times are computed here, at the render — the browser renders text it
+ * was sent, so a hydrating second clock can never disagree with the HTML
+ * (spec 013, FR-032).
  */
-export const getAnalyses = createServerFn({ method: "GET" }).handler(async () =>
-  listAnalyses(await requestStorage())
+export const getAnalyses = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Array<DashboardAnalysis>> => {
+    const now = new Date()
+    return (await listAnalyses(await requestStorage())).map((analysis) => ({
+      id: analysis.id,
+      repository: analysis.repository,
+      latestRun:
+        analysis.latestRun === null
+          ? null
+          : {
+              state: analysis.latestRun.state,
+              stale: analysis.latestRun.stale,
+              commit: analysis.latestRun.commit,
+              startedAgo:
+                analysis.latestRun.startedAt === null
+                  ? null
+                  : ago(analysis.latestRun.startedAt, now),
+              finishedAgo:
+                analysis.latestRun.finishedAt === null
+                  ? null
+                  : ago(analysis.latestRun.finishedAt, now),
+            },
+    }))
+  }
 )
 
 /** A pasted address can be long; nothing that's an address is this long. */

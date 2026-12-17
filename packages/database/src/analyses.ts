@@ -19,6 +19,12 @@ export type RunSummary = {
    * (spec 008, FR-013, plan D-08).
    */
   stale: boolean
+  /** The commit fetched; null until fetching has read it (spec 013, FR-031). */
+  commit: string | null
+  /** When the run started; null only in a realtime change not yet read back. */
+  startedAt: string | null
+  /** When the run ended; null while it's unfinished. */
+  finishedAt: string | null
 }
 
 /** An analysis as the dashboard lists it (spec 007, FR-006). */
@@ -37,10 +43,8 @@ export type RunDetail = RunSummary & {
   message: string
   /** The stage a failed run failed in; null for any other. */
   failedStage: Stage | null
-  /** The commit fetched; null until fetching has read it. */
-  commit: string | null
+  /** A stored run always knows when it started, unlike a realtime change. */
   startedAt: string
-  finishedAt: string | null
 }
 
 /** An analysis with its latest run, for its own page. */
@@ -85,9 +89,13 @@ function stage(value: string | null): Stage | null {
   return value
 }
 
+/** The most analyses the dashboard ever lists (spec 013, FR-034). */
+export const DASHBOARD_LIMIT = 100
+
 /**
- * The current organization's analyses, by repository, each with its latest
- * run's state and whether it's stale (spec 007, FR-006; spec 008, FR-013).
+ * The current organization's analyses, the latest first, at most
+ * `DASHBOARD_LIMIT` of them (spec 013, FR-034), each with its latest run's
+ * state, whether it's stale, its commit and its times (spec 013, FR-031).
  * It names no organization: the token the client carries does, and the
  * policies return only that organization's rows (C-02), so switching
  * organization asks the same question (FR-008). Each analysis brings one
@@ -98,9 +106,12 @@ export async function listAnalyses(
 ): Promise<Array<AnalysisSummary>> {
   const { data, error } = await storage
     .from("analyses")
-    .select("id, repository, runs(state, stale, started_at)")
-    .order("repository")
+    .select(
+      "id, repository, runs(state, stale, commit, started_at, finished_at)"
+    )
+    .order("created_at", { ascending: false })
     .order("started_at", { referencedTable: "runs", ascending: false })
+    .limit(DASHBOARD_LIMIT)
     .limit(1, { referencedTable: "runs" })
   if (error) throw new Error(`Couldn't list analyses: ${error.message}`)
   return data.map((analysis) => {
@@ -111,7 +122,13 @@ export async function listAnalyses(
       latestRun:
         run === undefined
           ? null
-          : { state: runState(run.state), stale: run.stale === true },
+          : {
+              state: runState(run.state),
+              stale: run.stale === true,
+              commit: run.commit,
+              startedAt: run.started_at,
+              finishedAt: run.finished_at,
+            },
     }
   })
 }

@@ -225,7 +225,8 @@ sentence, distinct from changed.
 
 ## T10 — The dashboard's table
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-16 and AC-22 are browser
+checks; the tally and the ago-times are tested
 **Blocked by:** none
 **Covers:** FR-031, FR-032, FR-033, FR-034, AC-16, AC-22
 
