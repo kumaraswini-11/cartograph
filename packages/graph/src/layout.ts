@@ -5,11 +5,12 @@ import { panelOf } from "./boxes.ts"
 import type { BoxMap } from "./boxes.ts"
 import type { MapEdge } from "./input.ts"
 
-/** A file row of an open panel, or its "more" row for files past the limit. */
-export const MORE = "+more"
-
-/** Where an edge ends: a box, or one row of an open panel. */
-export type EdgeEnd = { box: string; row?: string }
+/**
+ * Where an edge ends: the box holding the file, and the file itself. The
+ * drawing projects an end onto the box, a row or an overflow row — it knows
+ * the offsets; the layout never does (spec 013, FR-004).
+ */
+export type EdgeEnd = { box: string; file?: string }
 
 export type PlacedBox = {
   /** The box's id. */
@@ -20,17 +21,12 @@ export type PlacedBox = {
   y: number
   width: number
   height: number
-  /** An open panel's rows (FR-008) and how many files are past them. */
-  rows: Array<string>
-  more: number
 }
 
 export type LaidOutEdge = {
   id: string
   from: EdgeEnd
   to: EdgeEnd
-  /** How many file edges it stands for. */
-  count: number
   typeOnly: boolean
 }
 
@@ -48,54 +44,45 @@ const RANK_SEPARATION = 72
 /** dagre misreads an empty id, and the root box's id is "": prefix them all. */
 const dagreId = (box: string) => `box:${box}`
 
-/** An edge's end as one key: the box, or `box\0row` for a row. */
+/** An edge's end as one key: the box, or `box\0file` for a file in it. */
 export const edgeEndKey = (e: EdgeEnd) =>
-  e.row === undefined ? e.box : `${e.box}\0${e.row}`
+  e.file === undefined ? e.box : `${e.box}\0${e.file}`
 
 /**
- * Lays the map out with dagre, left to right, so a file's dependencies sit to
- * its right (plan D-05). Open boxes take their panel's size and their edges
- * end on rows (FR-009); a file past the row limit ends on the "more" row.
- * The same input gives the same layout (FR-012): everything enters dagre in
- * path order.
+ * Lays the map out with dagre, left to right, so a file's dependencies sit
+ * to its right (plan D-05). Open boxes take their panel's size; a panel's
+ * size never depends on where it's scrolled to, so scrolling is not a
+ * layout input — `open` says only which boxes are open (spec 013, FR-004).
+ * The edges come back unresolved: each end is its box and its file, and the
+ * drawing projects them onto rows, overflow rows or closed boxes with the
+ * offsets it knows. The same input gives the same layout (FR-012):
+ * everything enters dagre in path order.
  */
 export function layoutMap(
   map: BoxMap,
   fileEdges: ReadonlyArray<MapEdge>,
-  open: ReadonlySet<string> = new Set(),
-  /** A file its open panel lists even past the row limit (spec 004, FR-012). */
-  pinned?: string
+  open: ReadonlySet<string> = new Set()
 ): Layout {
   const panels = new Map(
-    map.boxes
-      .filter((b) => open.has(b.id))
-      .map((b) => [b.id, panelOf(b, pinned)])
+    map.boxes.filter((b) => open.has(b.id)).map((b) => [b.id, panelOf(b)])
   )
-  // Every file shown as a row, for a lookup per edge end, not a scan.
-  const rowFiles = new Set([...panels.values()].flatMap((panel) => panel.rows))
-  const endOf = (file: string): EdgeEnd | undefined => {
-    const box = map.boxOf.get(file)
-    if (box === undefined) return undefined
-    if (!panels.has(box)) return { box }
-    return { box, row: rowFiles.has(file) ? file : MORE }
-  }
 
-  const edges = new Map<string, LaidOutEdge>()
+  // The parser emits one edge per pair of files, so the file-level edges
+  // are already unique; how many a drawn edge stands for depends on the
+  // projection, which only the drawing knows.
+  const edges: Array<LaidOutEdge> = []
   for (const edge of fileEdges) {
-    const from = endOf(edge.from)
-    const to = endOf(edge.to)
-    if (!from || !to) continue
-    // Inside a closed box: not drawn until it opens.
-    if (from.box === to.box && from.row === undefined) continue
-    const id = `${edgeEndKey(from)}→${edgeEndKey(to)}`
-    const known = edges.get(id)
-    if (known) {
-      known.count += 1
-      known.typeOnly &&= edge.typeOnly
-    } else {
-      edges.set(id, { id, from, to, count: 1, typeOnly: edge.typeOnly })
-    }
+    const fromBox = map.boxOf.get(edge.from)
+    const toBox = map.boxOf.get(edge.to)
+    if (fromBox === undefined || toBox === undefined) continue
+    edges.push({
+      id: `${edge.from}→${edge.to}`,
+      from: { box: fromBox, file: edge.from },
+      to: { box: toBox, file: edge.to },
+      typeOnly: edge.typeOnly,
+    })
   }
+  edges.sort((a, b) => compareText(a.id, b.id))
 
   const graph = new dagre.graphlib.Graph()
   graph.setGraph({
@@ -114,9 +101,7 @@ export function layoutMap(
     })
   }
   const ranked = new Set<string>()
-  for (const edge of [...edges.values()].sort((a, b) =>
-    compareText(a.id, b.id)
-  )) {
+  for (const edge of edges) {
     const pair = `${edge.from.box}\0${edge.to.box}`
     if (edge.from.box === edge.to.box || ranked.has(pair)) continue
     ranked.add(pair)
@@ -126,22 +111,19 @@ export function layoutMap(
 
   const boxes = map.boxes.map((box): PlacedBox => {
     const placed = graph.node(dagreId(box.id))
-    const panel = panels.get(box.id)
     return {
       id: box.id,
-      open: panel !== undefined,
+      open: panels.has(box.id),
       x: placed.x - placed.width / 2,
       y: placed.y - placed.height / 2,
       width: placed.width,
       height: placed.height,
-      rows: panel?.rows ?? [],
-      more: panel?.more ?? 0,
     }
   })
   const size = graph.graph()
   return {
     boxes,
-    edges: [...edges.values()].sort((a, b) => compareText(a.id, b.id)),
+    edges,
     width: size.width ?? 0,
     height: size.height ?? 0,
   }

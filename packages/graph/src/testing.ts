@@ -12,12 +12,19 @@ export const file = (path: string, role = UNIDENTIFIED): MapFile => ({
   fanIn: 0,
   fanOut: 0,
   role,
-  entryPoint: false,
+  reachedBy: null,
+  exports: [],
 })
 
-/** An edge from one file to another, not type-only. */
-export const edge = (from: string, to: string): MapEdge => ({
+/** An edge from one file to another, static, not type-only. */
+export const edge = (
+  from: string,
+  to: string,
+  rest?: Partial<Pick<MapEdge, "kinds" | "typeOnly">>
+): MapEdge => ({
   from,
   to,
+  kinds: ["static"],
   typeOnly: false,
+  ...rest,
 })

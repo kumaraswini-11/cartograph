@@ -6,7 +6,7 @@ import { file } from "./testing.ts"
 
 const counted = (
   path: string,
-  counts: { fanIn?: number; fanOut?: number; entryPoint?: boolean }
+  counts: { fanIn?: number; fanOut?: number; reachedBy?: string | null }
 ) => ({ ...file(path), ...counts })
 
 describe("the summary's lists (spec 004)", () => {
@@ -27,8 +27,8 @@ describe("the summary's lists (spec 004)", () => {
   it("lists files no file imports: entry points, then those importing the most (FR-003)", () => {
     const files = [
       counted("scripts/seed.ts", { fanOut: 9 }),
-      counted("app/page.tsx", { fanOut: 2, entryPoint: true }),
-      counted("app/layout.tsx", { fanOut: 4, entryPoint: true }),
+      counted("app/page.tsx", { fanOut: 2, reachedBy: "page route" }),
+      counted("app/layout.tsx", { fanOut: 4, reachedBy: "layout" }),
       counted("lib/unused.ts", { fanOut: 1 }),
       counted("lib/used.ts", { fanIn: 1 }),
     ]
