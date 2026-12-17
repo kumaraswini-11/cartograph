@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { readResult } from "./result.ts"
+import { readResult, SCHEMA_VERSION } from "./result.ts"
 import { makeRepository } from "./testing.ts"
 import type { Repository } from "./testing.ts"
 
@@ -32,7 +32,7 @@ describe(
       repository = makeRepository({ "a.ts": "" })
       const out = join(repository.directory, "result.json")
       expect(run("--out", out, repository.directory).status).toBe(0)
-      expect(readResult(out)).toMatchObject({ schemaVersion: 1 })
+      expect(readResult(out)).toMatchObject({ schemaVersion: SCHEMA_VERSION })
       expect(run(repository.directory, "--out", out).status).toBe(0)
     })
 

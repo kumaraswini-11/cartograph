@@ -13,6 +13,12 @@ function importsOf(path: string, source: string): Array<ExtractedImport> {
   return extraction.imports
 }
 
+function exportsOf(path: string, source: string): Array<string> {
+  const extraction = extractImports(path, source)
+  if ("error" in extraction) throw new Error(extraction.error)
+  return extraction.exports
+}
+
 const summary = (imports: Array<ExtractedImport>) =>
   imports.map((i) => [i.specifier, i.kind, i.typeOnly])
 
@@ -122,5 +128,123 @@ describe("parse errors (FR-004, AC-11)", () => {
     expect(result.imports.map((i) => [i.from, i.specifier])).toEqual([
       ["good.ts", "./bad"],
     ])
+  })
+})
+
+describe("the names a file exports (spec 013, FR-024)", () => {
+  it("reads declared names of every kind", () => {
+    const source = [
+      "export const x = 1, y = 2",
+      "export function f() {}",
+      "export class C {}",
+      "export interface I {}",
+      "export type T = number",
+      "export enum E { A }",
+    ].join("\n")
+    expect(exportsOf("a.ts", source)).toEqual([
+      "C",
+      "E",
+      "I",
+      "T",
+      "f",
+      "x",
+      "y",
+    ])
+  })
+
+  it("reads destructured declarations, to the names they bind", () => {
+    const source = [
+      "export const { a, b: { c }, d = 1, ...rest } = obj",
+      "export const [arr1, , arr2 = 2, ...arrRest] = list",
+    ].join("\n")
+    expect(exportsOf("a.ts", source)).toEqual([
+      "a",
+      "arr1",
+      "arr2",
+      "arrRest",
+      "c",
+      "d",
+      "rest",
+    ])
+  })
+
+  it("reads the exported name of a specifier, never its local one", () => {
+    const source = ["const b = 1", "export { a, b as c }"].join("\n")
+    expect(exportsOf("a.ts", source)).toEqual(["a", "c"])
+  })
+
+  it("reads re-export specifiers: what the barrel offers", () => {
+    expect(exportsOf("a.ts", 'export { x, y as z } from "./y"')).toEqual([
+      "x",
+      "z",
+    ])
+  })
+
+  it("reads a default export as the literal name default", () => {
+    expect(exportsOf("a.ts", "export default function () {}")).toEqual([
+      "default",
+    ])
+  })
+
+  it("records nothing for a bare export *, and ns for export * as ns", () => {
+    expect(exportsOf("a.ts", 'export * from "./all"')).toEqual([])
+    expect(exportsOf("a.ts", 'export * as ns from "./ns"')).toEqual(["ns"])
+  })
+
+  it("sorts and deduplicates the names", () => {
+    const source = [
+      "export const b = 1",
+      'export { a } from "./x"',
+      "export function b2() {}",
+      "export { b }",
+    ].join("\n")
+    expect(exportsOf("a.ts", source)).toEqual(["a", "b", "b2"])
+  })
+
+  it("exports nothing named when nothing is exported", () => {
+    const source = ['import x from "./x"', "const y = 1"].join("\n")
+    expect(exportsOf("a.ts", source)).toEqual([])
+  })
+
+  it("reads CommonJS assignments to module.exports and exports", () => {
+    const source = [
+      "module.exports.name = x",
+      "exports.other = y",
+      'exports["computed"] = z',
+      "exports[variable] = nothing",
+    ].join("\n")
+    expect(exportsOf("a.cjs", source)).toEqual(["computed", "name", "other"])
+  })
+
+  it("reads the keys of module.exports = { … }, never a partial list", () => {
+    expect(
+      exportsOf("a.cjs", 'module.exports = { a, b: 1, "c-d": 2 }')
+    ).toEqual(["a", "b", "c-d"])
+    // A spread or a computed key means the whole can't be read here: the
+    // module is one value, imported as its default.
+    expect(exportsOf("a.cjs", "module.exports = { a, ...rest }")).toEqual([
+      "default",
+    ])
+    expect(exportsOf("a.cjs", "module.exports = { [key]: 1 }")).toEqual([
+      "default",
+    ])
+  })
+
+  it("reads a whole-module export as default, however written", () => {
+    expect(exportsOf("a.cjs", "module.exports = foo")).toEqual(["default"])
+    expect(exportsOf("a.cjs", "module.exports = class {}")).toEqual(["default"])
+    expect(exportsOf("a.ts", "export = legacy")).toEqual(["default"])
+    // Only assignment exports: anything else is just arithmetic.
+    expect(exportsOf("a.cjs", "module.exports += x")).toEqual([])
+  })
+
+  it("reads compiled CommonJS defineProperty exports, skipping __esModule", () => {
+    const source = [
+      'Object.defineProperty(exports, "__esModule", { value: true })',
+      'Object.defineProperty(exports, "alpha", { get() {} })',
+      'Object.defineProperty(module.exports, "beta", {})',
+      "exports.__esModule = true",
+    ].join("\n")
+    expect(exportsOf("a.cjs", source)).toEqual(["alpha", "beta"])
   })
 })

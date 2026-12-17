@@ -82,6 +82,7 @@ export function parseRepository(
       folder: folderOf(file.path),
       lines: countLines(text),
       hash: contentHash(bytes),
+      exports: extraction.exports,
     })
     for (const found of extraction.imports)
       extracted.push({ from: file.path, ...found })

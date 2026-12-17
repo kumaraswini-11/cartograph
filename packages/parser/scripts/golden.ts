@@ -35,6 +35,7 @@ const GOLDEN: ReadonlyArray<Golden> = [
       "require() calls": 27,
       "require() resolved": 9,
       edges: 5333,
+      "export names": 1777,
       coverage: "99.6%",
     },
   },
@@ -56,6 +57,7 @@ const GOLDEN: ReadonlyArray<Golden> = [
       "require() calls": 403,
       "require() resolved": 159,
       edges: 153,
+      "export names": 82,
       coverage: "98.1%",
     },
   },
@@ -81,6 +83,10 @@ function countsOf(result: ParsedRepository): Counts {
     "require() calls": of("require").length,
     "require() resolved": resolved(of("require")),
     edges: result.edges.length,
+    "export names": result.files.reduce(
+      (sum, file) => sum + file.exports.length,
+      0
+    ),
     coverage: coverage.figure === null ? "none" : percent(coverage.figure),
   }
 }

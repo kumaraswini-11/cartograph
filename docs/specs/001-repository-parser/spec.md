@@ -157,12 +157,13 @@ with its reason, never dropped and never guessed.
 The counts are recorded by the first run that passes the hand checks in
 `tasks.md`, then pinned here.
 
-| Input                                                            | Why                                                                  | Expected                                                                                                                          |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `date-fns/date-fns` @ `717ce0a807ea4c6b540d015b5c408723175b2838` | Barrel files: 1,785 JS/TS files, 1,241 of them `index` files (AC-03) | 1,785 files, all parsed; 5,333 edges; 757 re-exports, all resolved; coverage 99.6% (5,344 of 5,367)                               |
-| `expressjs/express` @ `a419aa7350389a275ab45fde2e849ed1f02449ef` | CommonJS `require()` (AC-07)                                         | 141 files, all parsed; 153 edges; 403 `require()` calls: 159 resolved, 241 external, 3 not a literal; coverage 98.1% (159 of 162) |
+| Input                                                            | Why                                                                  | Expected                                                                                                                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `date-fns/date-fns` @ `717ce0a807ea4c6b540d015b5c408723175b2838` | Barrel files: 1,785 JS/TS files, 1,241 of them `index` files (AC-03) | 1,785 files, all parsed; 5,333 edges; 757 re-exports, all resolved; coverage 99.6% (5,344 of 5,367); 1,777 export names                            |
+| `expressjs/express` @ `a419aa7350389a275ab45fde2e849ed1f02449ef` | CommonJS `require()` (AC-07)                                         | 141 files, all parsed; 153 edges; 403 `require()` calls: 159 resolved, 241 external, 3 not a literal; coverage 98.1% (159 of 162); 82 export names |
 
-Pinned on 2026-10-16. Every unresolved import is a named gap:
+Pinned on 2026-10-16; the export names re-pinned on 2026-12-17, when the
+contract learned them (spec 013). Every unresolved import is a named gap:
 
 - date-fns, 23: 17 "points at build output" (examples importing the published
   package, whose `exports` name its built layout), 4 "not found" (tests of a
