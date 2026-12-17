@@ -26,3 +26,6 @@ CLAUDE.local.md
 
 # parser golden repositories (packages/parser/scripts/golden.ts)
 .cache
+
+# capture harness input (apps/web/scripts/map-home.ts writes it)
+apps/web/scripts/capture/input.json

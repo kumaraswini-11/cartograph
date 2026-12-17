@@ -1,0 +1,8 @@
+/* The capture harness's stylesheet: the app's own, plus the explicit scan
+   of the app's sources — automatic detection scans from the harness's root,
+   which covers none of src/, and a class the scan never sees is a rule the
+   picture never draws (h-dvh, the shell's own height, was the one that
+   surfaced). */
+@import "../../src/styles.css";
+
+@source "../../src/**/*.{ts,tsx}";

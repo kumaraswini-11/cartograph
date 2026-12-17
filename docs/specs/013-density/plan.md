@@ -349,6 +349,19 @@ isn't a secret inside it. Read-only: removal and revocation stay with the
 identity provider's own screens for now, and the page says nothing about
 them.
 
+Refinement, found in the doing: the capture doesn't run the signed-in page
+against a local analysis — an unattended script can't pass the sign-in wall
+without staging one — but renders the same `MapShell` in a small harness
+over the pinned archive's analysis, exactly as evals analyses one (parser,
+detection, the map's own input; no network, no database). Nothing is mocked
+but the run's frame: the server-function modules are cut at the framework's
+own seam, since a static picture clicks nothing. Two harness-only lessons
+cost time and are recorded here: the harness's build scans none of the
+app's sources without an explicit `@source` — a class the scan never sees
+is a rule the picture never draws — and the first fit races the worker's
+layout, so the script fits again with the drawing's own button once the map
+has settled.
+
 ## Data
 
 ```ts

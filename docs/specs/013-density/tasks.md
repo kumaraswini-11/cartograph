@@ -273,7 +273,12 @@ before the tokens migrate; `ThemeProvider` and its script gone.
 
 ## T12 — The quiet pages
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — the home page's picture and
+lines and the organization page's lists are browser checks (AC-23, AC-24);
+the capture is verifiably the real map: the harness renders the signed-in
+page's own MapShell over vercel/commerce analysed by the real pipeline from
+the committed archive, and the scan lesson it surfaced is recorded in the
+plan.
 **Blocked by:** T05 (the home page's picture shows the map as this spec
 leaves it — counts and all — so it is captured after the map settles)
 **Covers:** FR-038, FR-039, FR-040, AC-23, AC-24, D-14
