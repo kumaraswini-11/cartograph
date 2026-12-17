@@ -137,12 +137,16 @@ describe("reading an analysis (spec 008, FR-010, FR-014)", () => {
       commit: "c",
       parsed: { files: [] },
       detection: {},
+      parser_version: 1,
+      detection_version: 2,
       stored_at: "t",
     })
     expect(await readResult(storage(), "a")).toEqual({
       commit: "c",
       parsed: { files: [] },
       detection: {},
+      parserVersion: 1,
+      detectionVersion: 2,
       storedAt: "t",
     })
   })

@@ -3,7 +3,7 @@
 -- the server uses; members are shown to have no way to write. Run with
 -- `supabase test db`; the transaction is rolled back at the end.
 begin;
-select plan(30);
+select plan(34);
 
 set local role service_role;
 
@@ -92,13 +92,26 @@ select throws_ok(
 
 -- AC-08, FR-015: a run ends done with its results, under its commit.
 select ok(
-  public.finish_run((select run_id from first), '{"files": []}', '{"files": []}', 'Done'),
+  public.finish_run((select run_id from first), '{"files": [], "schemaVersion": 1}', '{"files": [], "schemaVersion": 2}', 'Done'),
   'a run ends done'
 );
 select is(
   (select commit from public.results where analysis_id = (select analysis_id from first)),
   repeat('c', 40),
   'AC-08: the stored results name the commit they came from'
+);
+
+-- Spec 013, FR-028: the versions stored are the ones the results themselves
+-- declare, so the columns can't diverge from what the row holds.
+select is(
+  (select parser_version from public.results where analysis_id = (select analysis_id from first)),
+  1,
+  'FR-028: the parser contract''s version is the one the result declares'
+);
+select is(
+  (select detection_version from public.results where analysis_id = (select analysis_id from first)),
+  2,
+  'FR-028: detection''s contract version is the one the result declares'
 );
 select ok(
   (select finished_at is not null and state = 'done' from public.runs where id = (select run_id from first)),
@@ -158,6 +171,25 @@ select is(
   (select state || ' / ' || failed_stage || ' / ' || message from public.runs where id = (select run_id from third)),
   'failed / fetching / Stopped without finishing.',
   'the stale run is ended as failed, in the stage it reached'
+);
+
+-- Spec 013, FR-030: results whose contracts declare no version — everything
+-- stored before the columns existed — carry null, which never matches a
+-- current version, so they read as stored under an older contract instead
+-- of failing or showing less than they claim. The overwrite replaces the
+-- versions with the new result's own.
+create temporary table fourth on commit drop as
+  select id as run_id from public.runs
+  where analysis_id = (select analysis_id from first) and state = 'fetching';
+select public.advance_run((select run_id from fourth), 'storing', 'Storing the map', repeat('d', 40));
+select ok(
+  public.finish_run((select run_id from fourth), '{}', '{}', 'Done'),
+  'the re-run finishes and replaces the stored results'
+);
+select ok(
+  (select parser_version is null and detection_version is null
+   from public.results where analysis_id = (select analysis_id from first)),
+  'FR-030: no version declared reads as null — stored under an older contract'
 );
 
 -- A re-run names its organization: another organization's analysis isn't

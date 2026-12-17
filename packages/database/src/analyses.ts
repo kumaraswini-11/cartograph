@@ -53,11 +53,17 @@ export type AnalysisDetail = {
 /**
  * An analysis's stored results: the parser's and detection's output, as
  * stored, for the caller to read with their own schemas (spec 008, D-12).
+ * The versions are the contracts the output was produced under, read
+ * leniently — null before they were recorded — so the caller compares them
+ * before enforcing a schema that would only fail (spec 013, FR-028,
+ * FR-030).
  */
 export type StoredResult = {
   commit: string
   parsed: Json
   detection: Json
+  parserVersion: number | null
+  detectionVersion: number | null
   storedAt: string
 }
 
@@ -160,7 +166,9 @@ export async function readResult(
 ): Promise<StoredResult | null> {
   const { data, error } = await storage
     .from("results")
-    .select("commit, parsed, detection, stored_at")
+    .select(
+      "commit, parsed, detection, parser_version, detection_version, stored_at"
+    )
     .eq("analysis_id", analysisId)
     .maybeSingle()
   if (error) throw new Error(`Couldn't read results: ${error.message}`)
@@ -169,6 +177,8 @@ export async function readResult(
     commit: data.commit,
     parsed: data.parsed,
     detection: data.detection,
+    parserVersion: data.parser_version,
+    detectionVersion: data.detection_version,
     storedAt: data.stored_at,
   }
 }
