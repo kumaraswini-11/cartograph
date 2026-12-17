@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { REACH_OPEN_LEVELS } from "./limits.ts"
-import { edgeIndex, walk } from "./reach.ts"
+import { edgeIndex, kindIndex, walk } from "./reach.ts"
 import { edge } from "./testing.ts"
 import type { MapEdge } from "./input.ts"
 
@@ -97,5 +97,30 @@ describe("walk (spec 004)", () => {
   it("finds nothing for a file nothing depends on", () => {
     const edges = [edge("a.ts", "b.ts")]
     expect(walk(edgeIndex(edges), "a.ts", "dependents")).toEqual([])
+  })
+})
+
+describe("kindIndex (spec 013, FR-023)", () => {
+  it("marks each way an edge runs beyond a plain static import", () => {
+    const index = kindIndex([
+      edge("a.ts", "b.ts"),
+      edge("a.ts", "c.ts", { kinds: ["static", "re-export"] }),
+      edge("a.ts", "d.ts", { kinds: ["dynamic"] }),
+      edge("a.ts", "e.ts", { kinds: ["require"], typeOnly: true }),
+      edge("a.ts", "f.ts", { typeOnly: true }),
+    ])
+    // A plain static edge has no entry: it marks nothing.
+    expect(index.has("a.ts\0b.ts")).toBe(false)
+    expect(index.get("a.ts\0c.ts")).toEqual(["re-export"])
+    expect(index.get("a.ts\0d.ts")).toEqual(["dynamic"])
+    expect(index.get("a.ts\0e.ts")).toEqual(["require", "type"])
+    expect(index.get("a.ts\0f.ts")).toEqual(["type"])
+  })
+
+  it("orders the kinds in their fixed order, however the parser found them", () => {
+    const index = kindIndex([
+      edge("a.ts", "b.ts", { kinds: ["require", "dynamic", "re-export"] }),
+    ])
+    expect(index.get("a.ts\0b.ts")).toEqual(["re-export", "dynamic", "require"])
   })
 })

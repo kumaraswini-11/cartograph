@@ -5,7 +5,10 @@ import { z } from "zod"
 
 import { readJson, writeJson } from "./jsonc.ts"
 
-export const SCHEMA_VERSION = 1
+// 2: files carry the names they export (spec 013, FR-024). Versioned-out
+// results fail this schema by design; the lenient version read says so
+// first (spec 013, FR-030).
+export const SCHEMA_VERSION = 2
 
 export const importKind = z.enum(["static", "re-export", "dynamic", "require"])
 export type ImportKind = z.infer<typeof importKind>
@@ -33,6 +36,13 @@ const fileRecord = z.object({
   fanIn: z.number().int().nonnegative(),
   /** Files this one has an edge to (FR-017). */
   fanOut: z.number().int().nonnegative(),
+  /**
+   * The names the file exports, sorted, deduplicated; `default` for a
+   * default export. Empty when nothing is exported by name — and for
+   * `export *`, whose names can't be known without resolving the target
+   * (spec 013, FR-024, plan).
+   */
+  exports: z.array(z.string()),
 })
 
 const pathWithReason = z.object({ path: z.string(), reason: z.string() })

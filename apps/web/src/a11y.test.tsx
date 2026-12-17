@@ -114,6 +114,24 @@ vi.mock("@/lib/explanations.functions", () => ({
   staleness: vi.fn(),
 }))
 vi.mock("@/lib/invitations.functions", () => ({ inviteMember: vi.fn() }))
+vi.mock("@/lib/theme.functions", () => ({
+  // No choice written: the system case, which carries no attribute.
+  getThemeChoice: () => Promise.resolve(null),
+}))
+vi.mock("@/lib/members.functions", () => ({
+  getMembers: () =>
+    Promise.resolve({
+      members: [
+        {
+          userId: "user_1",
+          name: "reader@example.com",
+          role: "admin",
+          you: true,
+        },
+      ],
+      pending: ["invited@example.com"],
+    }),
+}))
 
 /** A page's markup, as the server renders it, made the document. */
 async function render(path: string) {

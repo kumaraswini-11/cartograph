@@ -18,7 +18,7 @@ export type FullStrength = {
 /** Whether an edge's end is the selection: the box itself, or the row. */
 const isSelected = (end: EdgeEnd, selection: Selection) =>
   end.box === selection.box &&
-  (selection.file === undefined || end.row === selection.file)
+  (selection.file === undefined || end.file === selection.file)
 
 /**
  * Whether a box stays at full strength (FR-013, FR-016): kept by the
@@ -49,7 +49,7 @@ export function isRowStrong(
 ): boolean {
   const inSelection =
     strength === null ||
-    strength.kept.has(edgeEndKey({ box: row.box, row: row.file })) ||
+    strength.kept.has(edgeEndKey({ box: row.box, file: row.file })) ||
     (selection?.box === row.box && selection.file === undefined)
   return inSelection && (chosenRole === null || row.role === chosenRole)
 }
@@ -68,7 +68,7 @@ export function fullStrength(
     kept.add(edgeEndKey(end))
     kept.add(end.box)
   }
-  keep({ box: selection.box, row: selection.file })
+  keep({ box: selection.box, file: selection.file })
   const into = new Set<string>()
   const outOf = new Set<string>()
   for (const edge of layout.edges) {

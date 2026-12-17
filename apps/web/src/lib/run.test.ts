@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { RunWriter } from "@workspace/database"
 import { GitHubError, MAX_ARCHIVE_BYTES } from "@workspace/github"
+import { SCHEMA_VERSION } from "@workspace/parser"
 import type { ParsedRepository } from "@workspace/parser"
 import type { Detection } from "@workspace/frameworks"
 
@@ -129,7 +130,7 @@ describe("a run (spec 008, FR-005 to FR-009)", () => {
         parse: () =>
           Promise.resolve({
             parsed: {
-              schemaVersion: 1,
+              schemaVersion: SCHEMA_VERSION,
               tooLarge: { files: 7_000, maxFiles: 5_000 },
             },
             detection: null,

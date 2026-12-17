@@ -22,13 +22,16 @@ import type { Edge } from "@xyflow/react"
 import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react"
 import {
   BOX_MIN_HEIGHT,
-  PANEL_ROW_LIMIT,
+  EDGE_WIDTH_BASE,
+  EDGE_WIDTH_MAX,
   edgeEndKey,
   fullStrength,
   isBoxStrong,
   isRowStrong,
   panelCounts,
+  projectEdges,
   roleCounts,
+  windowOf,
 } from "@workspace/graph"
 import type { BoxMap, Layout, MapEdge, Selection } from "@workspace/graph"
 import { fileName } from "@workspace/parser/paths"
@@ -79,7 +82,7 @@ const EDGE_OPACITY = { plain: 1, dimmed: 0.15 }
 const selectionKey = (selection: Selection | null) =>
   selection === null
     ? null
-    : edgeEndKey({ box: selection.box, row: selection.file })
+    : edgeEndKey({ box: selection.box, file: selection.file })
 
 /** Whether the system asks for reduced motion (FR-020). */
 function useReducedMotion(): boolean {
@@ -109,8 +112,7 @@ type LaidOut = { layout: Layout; open: ReadonlySet<string> }
 function useLayout(
   boxMap: BoxMap,
   edges: ReadonlyArray<MapEdge>,
-  open: ReadonlySet<string>,
-  pinned: string | undefined
+  open: ReadonlySet<string>
 ): { laidOut: LaidOut | null; failed: boolean } {
   const [laidOut, setLaidOut] = useState<LaidOut | null>(null)
   const [failed, setFailed] = useState(false)
@@ -157,9 +159,8 @@ function useLayout(
       kind: "layout",
       id: asked.current.id,
       open,
-      pinned,
     } satisfies LayoutRequest)
-  }, [boxMap, edges, open, pinned])
+  }, [boxMap, edges, open])
 
   return { laidOut, failed }
 }
@@ -167,17 +168,17 @@ function useLayout(
 function Drawing() {
   const { input, boxMap } = useMapData()
   const { state } = useMapState()
-  const { selection, open } = state
+  const { open } = state
 
-  // A selected file past its panel's row limit is listed anyway (spec 004,
-  // FR-012); any other selection leaves the layout as it is.
-  const pinned = useMemo(() => {
-    const file = selection?.file
-    if (selection === null || file === undefined) return undefined
-    const files = boxMap.byId.get(selection.box)?.files ?? []
-    return files.indexOf(file) >= PANEL_ROW_LIMIT ? file : undefined
-  }, [boxMap, selection])
-  const { laidOut, failed } = useLayout(boxMap, input.edges, open, pinned)
+  // The layout knows only which boxes are open, never their offsets
+  // (spec 013, FR-004): keying the set keeps its identity across scrolls,
+  // so a wheel tick never reaches the worker.
+  const openKey = JSON.stringify([...open.keys()].sort())
+  const openBoxes = useMemo(
+    () => new Set<string>(JSON.parse(openKey) as Array<string>),
+    [openKey]
+  )
+  const { laidOut, failed } = useLayout(boxMap, input.edges, openBoxes)
   if (failed) {
     // The rest of the page, the detail pane and the chat, still works.
     return (
@@ -226,10 +227,31 @@ function Picture({
     () => new Map(input.files.map((f) => [f.path, f.role])),
     [input.files]
   )
+  const fileFans = useMemo(
+    () =>
+      new Map(
+        input.files.map((f) => [f.path, { fanIn: f.fanIn, fanOut: f.fanOut }])
+      ),
+    [input.files]
+  )
   const placedById = useMemo(
     () => new Map(layout.boxes.map((placed) => [placed.id, placed])),
     [layout.boxes]
   )
+
+  // The window each open panel shows, at the state's live offset (spec 013,
+  // FR-001): scrolling repaints rows and reprojects edges in the one render,
+  // never waiting on the worker, whose layout doesn't know offsets at all.
+  const windows = useMemo(() => {
+    const byId = new Map<string, ReturnType<typeof windowOf>>()
+    for (const placed of layout.boxes) {
+      if (!placed.open) continue
+      const box = boxMap.byId.get(placed.id)
+      if (!box) continue
+      byId.set(placed.id, windowOf(box, state.open.get(placed.id) ?? 0))
+    }
+    return byId
+  }, [layout.boxes, boxMap, state.open])
 
   /** Whether a box or panel is fully on screen. */
   const inView = useCallback(
@@ -319,6 +341,7 @@ function Picture({
       const base = {
         label,
         files,
+        counts: box ? panelCounts(box) : [],
         strong: isBoxStrong(placed.id, strength, matches),
         selected,
         focusOnMount: focusTarget === placed.id,
@@ -330,6 +353,7 @@ function Picture({
         onFocused: () => bringIntoView(placed.id),
       }
       if (!placed.open) return { ...common, type: "box", data: base }
+      const panelWindow = windows.get(placed.id)
       return {
         ...common,
         type: "panel",
@@ -337,14 +361,18 @@ function Picture({
           ...base,
           // Inside an open panel, its rows carry the role's strength.
           strong: isBoxStrong(placed.id, strength, null),
-          counts: box ? panelCounts(box) : [],
-          more: placed.more,
+          above: panelWindow?.above ?? 0,
+          below: panelWindow?.below ?? 0,
+          scrolls: panelWindow?.scrolls ?? false,
           matches: matches === null ? null : (matches.get(placed.id) ?? 0),
-          rows: placed.rows.map((path) => {
+          rows: (panelWindow?.rows ?? []).map((path) => {
             const fileRoleName = fileRole.get(path) ?? ""
+            const fans = fileFans.get(path) ?? { fanIn: 0, fanOut: 0 }
             return {
               path,
               name: fileName(path),
+              fanIn: fans.fanIn,
+              fanOut: fans.fanOut,
               tier: tierOf(fileRoleName),
               strong: isRowStrong(
                 { box: placed.id, file: path, role: fileRoleName },
@@ -355,6 +383,9 @@ function Picture({
               selected: selection?.file === path,
             }
           }),
+          // One channel for every scroll: the wheel's accumulated rows, and
+          // the overflow rows' pages of a window each (FR-002, FR-006).
+          onScrollRows: (rows: number) => actions.scrollBox(placed.id, rows),
           onClose: () => {
             setFocusTarget(placed.id)
             // A closed box has no rows: a file selected in it becomes the
@@ -372,34 +403,48 @@ function Picture({
   }, [
     layout,
     boxMap,
+    windows,
     strength,
     matches,
     selection,
     actions,
     bringIntoView,
     fileRole,
+    fileFans,
     tierOf,
     role,
     focusTarget,
   ])
 
+  // The drawing projects each edge end with the offsets it knows (spec 013,
+  // FR-003): onto the box while it's closed, the file's row while it's in
+  // the window, and the overflow row standing for it while it isn't — so no
+  // edge vanishes because its file scrolled away. Cheap arithmetic in the
+  // render memo, the projection itself tested apart in @workspace/graph:
+  // only the scrolled panel's edges move, and the layout never hears of it
+  // (FR-004).
   const edges = useMemo(
     () =>
-      layout.edges.map((edge): Edge => {
-        const into = strength?.into.has(edge.id) ?? false
-        const outOf = strength?.outOf.has(edge.id) ?? false
+      projectEdges(layout.edges, boxMap, windows).map((bundle): Edge => {
+        // A bundle never mixes directions: the selection's rows are always
+        // in their windows (FR-005), so its file edges end on them alone,
+        // and the bundle takes its direction from any member's.
+        const into = bundle.edges.some((id) => strength?.into.has(id) ?? false)
+        const outOf = bundle.edges.some(
+          (id) => strength?.outOf.has(id) ?? false
+        )
         const color = into
           ? "var(--map-edge-into)"
           : outOf
             ? "var(--map-edge-out-of)"
             : "var(--muted-foreground)"
         return {
-          id: edge.id,
-          source: edge.from.box,
-          target: edge.to.box,
+          id: bundle.key,
+          source: bundle.from.node,
+          target: bundle.to.node,
           sourceHandle:
-            edge.from.row === undefined ? "out" : `out:${edge.from.row}`,
-          targetHandle: edge.to.row === undefined ? "in" : `in:${edge.to.row}`,
+            bundle.from.place === "" ? "out" : `out:${bundle.from.place}`,
+          targetHandle: bundle.to.place === "" ? "in" : `in:${bundle.to.place}`,
           focusable: false,
           selectable: false,
           markerEnd: {
@@ -410,8 +455,16 @@ function Picture({
           },
           style: {
             stroke: color,
-            strokeWidth: into || outOf ? 2 : 1,
-            strokeDasharray: edge.typeOnly ? "4 3" : undefined,
+            // Thickness carries the count, always (spec 013, FR-010): half a
+            // pixel per doubling of the file edges bundled, capped so one
+            // heavily imported file never dominates. Selection adds the
+            // direction's colour and nothing else — one dimension, one
+            // meaning.
+            strokeWidth: Math.min(
+              EDGE_WIDTH_MAX,
+              EDGE_WIDTH_BASE + Math.log2(bundle.count) / 2
+            ),
+            strokeDasharray: bundle.typeOnly ? "4 3" : undefined,
             opacity:
               strength === null || into || outOf
                 ? EDGE_OPACITY.plain
@@ -419,7 +472,7 @@ function Picture({
           },
         }
       }),
-    [layout.edges, strength]
+    [layout.edges, windows, boxMap, strength]
   )
 
   return (

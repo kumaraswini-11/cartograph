@@ -13,6 +13,7 @@ import {
   FOLD_TARGET,
   HEADER_GAP,
   PANEL_ROW_LIMIT,
+  ROW_FAN_GAP,
   ROW_HEIGHT,
   ROW_MEDIA_WIDTH,
 } from "./limits.ts"
@@ -31,6 +32,11 @@ export type Box = {
   fanIn: number
   /** Files outside the box that a file in it has an edge to. */
   fanOut: number
+  /**
+   * The widest fan counts among the box's files: rows measure with them,
+   * so a row scrolling in never widens its panel (spec 013, FR-004).
+   */
+  widestFans: { fanIn: number; fanOut: number }
   /** Closed size, in pixels (FR-005, plan D-04). */
   width: number
   height: number
@@ -80,6 +86,34 @@ export function panelCounts(
 /** How many of a box's files are in the role chosen on the rail (FR-016). */
 export const matchCount = (count: number) => `${count} matching`
 
+/** One badge's width: its text at the badge's smaller size, plus its padding. */
+const badgeWidth = (text: string) =>
+  text.length * BADGE_CHAR_WIDTH + 2 * BADGE_PADDING
+
+/** The width of a line of count badges, with their gaps and padding. */
+export const badgesWidth = (counts: ReadonlyArray<string>) =>
+  counts.reduce(
+    (sum, text, index) =>
+      sum + (index === 0 ? 0 : HEADER_GAP) + badgeWidth(text),
+    2 * (BOX_PADDING + BOX_BORDER)
+  )
+
+/**
+ * A row's fan counts as they're drawn (spec 013, FR-008): the dependents
+ * arrow in, the dependencies arrow out — the directions the edges' colours
+ * already carry, so the marks and the colours never disagree (C-03).
+ */
+export const fanMarks = (fanIn: number, fanOut: number) => ({
+  into: `←${fanIn}`,
+  outOf: `${fanOut}→`,
+})
+
+/** The width of a row's fan counts at their widest, with their gaps. */
+export const fansWidth = (fanIn: number, fanOut: number) => {
+  const marks = fanMarks(fanIn, fanOut)
+  return (marks.into.length + marks.outOf.length) * CHAR_WIDTH + 2 * ROW_FAN_GAP
+}
+
 /** A label's width: monospace, so length times one character (D-04). */
 export const textWidth = (text: string) =>
   text.length * CHAR_WIDTH + 2 * (BOX_PADDING + BOX_BORDER)
@@ -127,17 +161,32 @@ export function buildBoxes(
     }
   }
 
+  const fansOf = new Map(files.map((f) => [f.path, f]))
   const boxes = folds.map((f): Box => {
     const label = names.get(f.folder) ?? f.folder
     const fanIn = dependents.get(f.folder)?.size ?? 0
+    const fanOut = dependencies.get(f.folder)?.size ?? 0
+    const widestFans = { fanIn: 0, fanOut: 0 }
+    for (const path of f.files) {
+      const file = fansOf.get(path)
+      if (!file) continue
+      widestFans.fanIn = Math.max(widestFans.fanIn, file.fanIn)
+      widestFans.fanOut = Math.max(widestFans.fanOut, file.fanOut)
+    }
     return {
       id: f.folder,
       label,
       folders: f.folders,
       files: f.files,
       fanIn,
-      fanOut: dependencies.get(f.folder)?.size ?? 0,
-      width: textWidth(label),
+      fanOut,
+      widestFans,
+      // A closed box is two lines now (spec 013, FR-009): the wider of its
+      // label and its counts.
+      width: Math.max(
+        textWidth(label),
+        badgesWidth(panelCounts({ files: f.files, fanIn, fanOut }))
+      ),
       height: boxHeight(fanIn),
     }
   })
@@ -153,44 +202,41 @@ export function buildBoxes(
 }
 
 /**
- * An open box's panel (FR-007, FR-008): the files it shows as rows, up to
- * `PANEL_ROW_LIMIT`, how many more it holds, and its size. A `pinned` file
- * of the box past the limit (the selected one) is listed after those rows,
- * so they never move (spec 004, FR-012, plan D-07).
+ * An open box's panel (spec 013, FR-001 to FR-007): its size, constant
+ * however it's scrolled, so scrolling never re-lays-out the map (FR-004).
+ * A box of more than `PANEL_ROW_LIMIT` files scrolls: the header, one full
+ * window of rows and the two overflow rows, always (FR-001, FR-002). A
+ * smaller box is exactly its files tall, with no overflow rows (FR-007).
+ * The width fits the longest row of the whole box, so a row scrolling into
+ * the window never widens it.
  */
-export function panelOf(
-  box: Box,
-  pinned?: string
-): {
-  rows: Array<string>
-  more: number
-  width: number
-  height: number
-} {
-  const rows = box.files.slice(0, PANEL_ROW_LIMIT)
-  if (
-    pinned !== undefined &&
-    !rows.includes(pinned) &&
-    box.files.includes(pinned)
-  ) {
-    rows.push(pinned)
-  }
-  const more = box.files.length - rows.length
+export function panelOf(box: Box): { width: number; height: number } {
   // The header: the label, then a badge per count, with room kept for the
   // role-match badge at its widest, so choosing a role never changes the
   // layout.
   const badges = [...panelCounts(box), matchCount(box.files.length)]
   const header =
     textWidth(box.label) +
-    badges.reduce(
-      (sum, text) =>
-        sum + HEADER_GAP + text.length * BADGE_CHAR_WIDTH + 2 * BADGE_PADDING,
-      0
-    )
+    // Every badge follows the label, so the gap comes before each.
+    badges.reduce((sum, text) => sum + HEADER_GAP + badgeWidth(text), 0)
+  // The overflow rows at their widest: the count is at most the box's files.
+  const overflow = textWidth(overflowLabel(box.files.length, "below"))
+  // A row is its swatch, its file's name and its fan counts (spec 013,
+  // FR-008), the counts at the box's widest so they never resize the panel.
+  const fans = fansWidth(box.widestFans.fanIn, box.widestFans.fanOut)
   const width = Math.max(
     header,
-    ...rows.map((path) => textWidth(fileName(path)) + ROW_MEDIA_WIDTH)
+    overflow,
+    ...box.files.map(
+      (path) => textWidth(fileName(path)) + ROW_MEDIA_WIDTH + fans
+    )
   )
-  const lines = 1 + rows.length + (more > 0 ? 1 : 0)
-  return { rows, more, width, height: lines * ROW_HEIGHT }
+  const scrolls = box.files.length > PANEL_ROW_LIMIT
+  const rows = scrolls ? PANEL_ROW_LIMIT : box.files.length
+  const lines = 1 + rows + (scrolls ? 2 : 0)
+  return { width, height: lines * ROW_HEIGHT }
 }
+
+/** What an overflow row says: how many files are scrolled out past it. */
+export const overflowLabel = (count: number, side: "above" | "below") =>
+  `${side === "above" ? "↑" : "↓"} ${count} ${side}`

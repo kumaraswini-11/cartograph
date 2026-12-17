@@ -7,8 +7,11 @@ import {
   readExplanation,
   readResult,
 } from "@workspace/database"
-import { detectFrameworks } from "@workspace/frameworks"
-import { isTooLarge, parseRepository } from "@workspace/parser"
+import {
+  detectFrameworks,
+  DETECTION_SCHEMA_VERSION,
+} from "@workspace/frameworks"
+import { isTooLarge, parseRepository, SCHEMA_VERSION } from "@workspace/parser"
 import { makeRepository } from "@workspace/parser/testing"
 
 import type * as Ai from "@workspace/ai"
@@ -118,6 +121,8 @@ beforeEach(() => {
     commit: "c".repeat(40),
     parsed,
     detection: detectFrameworks(repository.directory, parsed),
+    parserVersion: SCHEMA_VERSION,
+    detectionVersion: DETECTION_SCHEMA_VERSION,
     storedAt: "t",
   })
   vi.mocked(readExplanation).mockResolvedValue({

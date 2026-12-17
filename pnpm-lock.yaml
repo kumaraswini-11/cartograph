@@ -306,6 +306,9 @@ importers:
       '@workspace/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@workspace/evals':
+        specifier: workspace:*
+        version: link:../../packages/evals
       '@workspace/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config

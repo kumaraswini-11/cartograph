@@ -6,6 +6,7 @@ import {
 import type { ReactNode } from "react"
 
 import type { ChatMessage } from "@workspace/ai"
+import type { HttpMethod } from "@workspace/frameworks"
 import { EXPLAIN_MAX_LINES } from "@workspace/ai/source"
 import { SUMMARY_LIST_LENGTH, countOf } from "@workspace/graph"
 import {
@@ -16,6 +17,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@workspace/ui/components/shadcn-ui/trace"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { ExplanationText } from "@/components/detail/explanation-text"
 import { FactList } from "@/components/detail/fact-list"
@@ -23,9 +25,10 @@ import { NEIGHBOUR_LISTS, fileFacts } from "@/components/detail/file-detail"
 import { FileList } from "@/components/detail/file-list"
 import { Sentence } from "@/components/detail/insights"
 import { WALKS, WalkLevels } from "@/components/detail/reach"
-import { RoutesTable } from "@/components/detail/routes-table"
 import { ShowAllButton, useShowAll } from "@/components/detail/show-all"
+import { useFileButton } from "@/components/detail/use-file-button"
 import { useMapData } from "@/components/map/map-data"
+import { MARKED } from "@/components/map/map-hover"
 
 /** One lookup's part of an answer, typed by its tool (`ChatTools`). */
 export type LookupPart = Extract<
@@ -247,8 +250,11 @@ export function Lookup({ part }: { part: LookupPart }) {
           running="Listing the routes"
           done={`Listed ${countOf(output?.routes.length ?? 0, "route", "routes")}`}
         >
-          {/* The same routes the pane's table holds: one analysis. */}
-          <RoutesTable />
+          {/* What the lookup returned, compactly: the routes themselves read
+              best in the centre column's table (spec 013, FR-014). */}
+          {output !== undefined && output.routes.length > 0 && (
+            <RouteLines routes={output.routes} />
+          )}
         </LookupLine>
       )
     }
@@ -344,5 +350,57 @@ function InsightSentences({
       </ul>
       {toggle && <ShowAllButton {...toggle} />}
     </>
+  )
+}
+
+/** The routes lookup's rows, compact for the chat's width: method and path,
+ * then the file that declares it, the row choosing that file. The centre's
+ * table is the same fact at full width (spec 013, plan: the chat keeps its
+ * compact line, the wide table would crowd the column). */
+function RouteLines({
+  routes,
+}: {
+  routes: ReadonlyArray<{ method: HttpMethod; path: string; file: string }>
+}) {
+  const { shown, toggle } = useShowAll(routes, SUMMARY_LIST_LENGTH)
+  return (
+    <>
+      <ul className="flex flex-col gap-0.5 py-1">
+        {shown.map((route) => (
+          <RouteLine
+            key={`${route.method} ${route.path} ${route.file}`}
+            route={route}
+          />
+        ))}
+      </ul>
+      {toggle && <ShowAllButton {...toggle} count={routes.length} />}
+    </>
+  )
+}
+
+function RouteLine({
+  route,
+}: {
+  route: { method: HttpMethod; path: string; file: string }
+}) {
+  const button = useFileButton(route.file)
+  return (
+    <li>
+      <button
+        type="button"
+        title={route.file}
+        {...button}
+        className={cn(
+          "flex w-full items-baseline gap-2 rounded-sm px-1 text-start font-mono text-path focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          MARKED
+        )}
+      >
+        <span className="shrink-0 text-xs">{route.method}</span>
+        <span className="min-w-0 truncate">{route.path}</span>
+        <span className="ms-auto max-w-2/5 shrink-0 truncate text-muted-foreground [direction:rtl]">
+          <bdi dir="ltr">{route.file}</bdi>
+        </span>
+      </button>
+    </li>
   )
 }

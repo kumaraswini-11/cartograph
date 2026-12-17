@@ -87,14 +87,14 @@ isOneToOne: false
                   ]
                 },"results": {
                   Row: {
-                    "analysis_id": string,"commit": string,"detection": NonNullable<Json>,"organization_id": string,"parsed": NonNullable<Json>,"stored_at": string
+                    "analysis_id": string,"commit": string,"detection": NonNullable<Json>,"detection_version": number | null,"organization_id": string,"parsed": NonNullable<Json>,"parser_version": number | null,"stored_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "analysis_id": string,"commit": string,"detection": NonNullable<Json>,"organization_id": string,"parsed": NonNullable<Json>,"stored_at"?: string
+                    "analysis_id": string,"commit": string,"detection": NonNullable<Json>,"detection_version"?: number | null,"organization_id": string,"parsed": NonNullable<Json>,"parser_version"?: number | null,"stored_at"?: string
                   }
                   Update: {
-                    "analysis_id"?: string,"commit"?: string,"detection"?: NonNullable<Json>,"organization_id"?: string,"parsed"?: NonNullable<Json>,"stored_at"?: string
+                    "analysis_id"?: string,"commit"?: string,"detection"?: NonNullable<Json>,"detection_version"?: number | null,"organization_id"?: string,"parsed"?: NonNullable<Json>,"parser_version"?: number | null,"stored_at"?: string
                   }
                   Relationships: [
                     {

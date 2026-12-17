@@ -7,6 +7,7 @@ import { EmptyState } from "@workspace/ui/components/empty-state"
 import { AccountHeader } from "@/components/account/account-header"
 import { AddressForm } from "@/components/dashboard/address-form"
 import { AnalysisList } from "@/components/dashboard/analysis-list"
+import { tallyMatters, tallyOf } from "@/components/dashboard/tally"
 import { getAnalyses } from "@/lib/analyses.functions"
 import { useStages, withChange } from "@/lib/progress"
 import { pageTitle } from "@/lib/site"
@@ -43,15 +44,44 @@ function Dashboard() {
       ...analysis,
       latestRun:
         analysis.latestRun === null
-          ? { state: change.stage, stale: false }
+          ? // A run known only from its push: its times are read back with
+            // the next load, never guessed (spec 013, FR-032).
+            {
+              state: change.stage,
+              stale: false,
+              commit: null,
+              startedAgo: null,
+              finishedAgo: null,
+            }
           : withChange(analysis.latestRun, change),
     }
   })
+  const tally = tallyOf(analyses)
   return (
     <div className="flex min-h-svh flex-col">
       <AccountHeader />
       <main className="flex flex-1 flex-col gap-6 p-6">
-        <h1 className="text-lg font-medium">{session.organization.name}</h1>
+        <div className="flex items-baseline justify-between gap-4">
+          <h1 className="text-lg font-medium">{session.organization.name}</h1>
+          {tallyMatters(tally) && (
+            // How the organization's work stands at a glance, live as the
+            // runs repaint (spec 013, FR-033): only the states present, so
+            // a zero never reads as information.
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {(
+                [
+                  [tally.running, "running"],
+                  [tally.stale, "stale"],
+                  [tally.done, "done"],
+                  [tally.failed, "failed"],
+                ] as const
+              )
+                .filter(([count]) => count > 0)
+                .map(([count, state]) => `${count} ${state}`)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
         <AddressForm />
         {analyses.length === 0 ? (
           <EmptyState

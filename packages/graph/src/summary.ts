@@ -20,7 +20,7 @@ export function startingPoints(files: ReadonlyArray<MapFile>): Array<MapFile> {
     .filter((f) => f.fanIn === 0)
     .sort(
       (a, b) =>
-        Number(b.entryPoint) - Number(a.entryPoint) ||
+        Number(b.reachedBy !== null) - Number(a.reachedBy !== null) ||
         b.fanOut - a.fanOut ||
         compareText(a.path, b.path)
     )

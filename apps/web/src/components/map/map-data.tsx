@@ -1,7 +1,7 @@
 import { createContext, use, useMemo } from "react"
 import { pathIndex } from "@workspace/ai/grounding"
 import type { PathIndex } from "@workspace/ai/grounding"
-import { buildBoxes, edgeIndex } from "@workspace/graph"
+import { buildBoxes, edgeIndex, kindIndex } from "@workspace/graph"
 import type { BoxMap, EdgeIndex, MapInput } from "@workspace/graph"
 import type { Tier } from "@workspace/frameworks/taxonomy"
 
@@ -17,6 +17,8 @@ type MapData = {
   input: MapInput
   boxMap: BoxMap
   index: EdgeIndex
+  /** The marks behind every edge, keyed `from\0to` (spec 013, FR-023). */
+  kinds: ReadonlyMap<string, Array<string>>
   /** The analysis's paths, for links in explanations and answers (`009`). */
   paths: PathIndex
   /** Each role's tier, from the taxonomy; a role not in it is Unidentified. */
@@ -35,6 +37,7 @@ export function MapDataProvider({
   const value = useMemo<MapData>(() => {
     let boxMap: BoxMap | undefined
     let index: EdgeIndex | undefined
+    let kinds: ReadonlyMap<string, Array<string>> | undefined
     let paths: PathIndex | undefined
     let tiers: Map<string, Tier> | undefined
     return {
@@ -44,6 +47,9 @@ export function MapDataProvider({
       },
       get index() {
         return (index ??= edgeIndex(input.edges))
+      },
+      get kinds() {
+        return (kinds ??= kindIndex(input.edges))
       },
       get paths() {
         return (paths ??= pathIndex(input.files.map((file) => file.path)))

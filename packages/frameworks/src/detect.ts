@@ -63,7 +63,10 @@ export function detectFrameworks(
         path,
         package: pkg.path,
         role,
-        entryPoint: description.entryPoints.has(path) || entryPoints.has(path),
+        // The adapter's reason speaks first: what a framework knows about
+        // its own files is more specific than the common conventions.
+        reachedBy:
+          description.entryPoints.get(path) ?? entryPoints.get(path) ?? null,
       })
     }
     routes.push(...description.routes)

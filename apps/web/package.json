@@ -14,7 +14,8 @@
     "clerk:check": "node --env-file=.env.local scripts/clerk-check.ts",
     "og-image": "node scripts/og-image.ts",
     "browser-check": "node scripts/browser-check.ts",
-    "lighthouse-summary": "node scripts/lighthouse-summary.ts"
+    "lighthouse-summary": "node scripts/lighthouse-summary.ts",
+    "map-home": "node scripts/map-home.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "catalog:",
@@ -56,6 +57,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@workspace/eslint-config": "workspace:*",
+    "@workspace/evals": "workspace:*",
     "@workspace/typescript-config": "workspace:*",
     "@workspace/vitest-config": "workspace:*",
     "axe-core": "catalog:",

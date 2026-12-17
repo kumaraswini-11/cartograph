@@ -137,10 +137,9 @@ export function sameRun(a: RunDetail | null, b: RunDetail | null): boolean {
  * is current, so the run isn't stale; a failure's stage comes from storage
  * once the route reads it again.
  */
-export function withChange<TRun extends RunSummary & { message?: string }>(
-  run: TRun,
-  change: StageChange | undefined
-): TRun {
+export function withChange<
+  TRun extends { state: RunSummary["state"]; stale: boolean; message?: string },
+>(run: TRun, change: StageChange | undefined): TRun {
   if (change === undefined) return run
   return { ...run, state: change.stage, stale: false, message: change.message }
 }

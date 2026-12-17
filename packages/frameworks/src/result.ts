@@ -6,7 +6,7 @@ import { z } from "zod"
 
 import { TIERS } from "./taxonomy.ts"
 
-export const DETECTION_SCHEMA_VERSION = 2
+export const DETECTION_SCHEMA_VERSION = 3
 
 /** The methods a route can carry: one each, never "any" (FR-015, FR-016). */
 export const HTTP_METHODS = [
@@ -35,8 +35,12 @@ const fileRole = z.object({
   package: z.string(),
   /** A role of its package's taxonomy, or "Unidentified" (FR-005). */
   role: z.string(),
-  /** Reached without an import (FR-006, FR-007). */
-  entryPoint: z.boolean(),
+  /**
+   * The convention that reaches it without an import — its framework loads
+   * it, a package manifest names it, a tool finds it — or null when only
+   * imports reach it (spec 002 FR-006, FR-007; spec 013 FR-025).
+   */
+  reachedBy: z.string().nullable(),
 })
 
 const route = z.object({

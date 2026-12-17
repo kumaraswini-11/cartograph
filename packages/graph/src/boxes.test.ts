@@ -3,11 +3,20 @@ import { isTooLarge, parseRepository } from "@workspace/parser"
 import { makeRepository } from "@workspace/parser/testing"
 import { describe, expect, it } from "vitest"
 
-import { boxHeight, buildBoxes, panelOf, textWidth } from "./boxes.ts"
+import {
+  badgesWidth,
+  boxHeight,
+  buildBoxes,
+  panelCounts,
+  panelOf,
+  textWidth,
+} from "./boxes.ts"
 import { fold, foldAt } from "./fold.ts"
 import { toMapInput } from "./input.ts"
+import { neighbours } from "./lookups.ts"
+import { edgeIndex } from "./reach.ts"
 import { labels } from "./labels.ts"
-import { FOLD_TARGET, PANEL_ROW_LIMIT } from "./limits.ts"
+import { FOLD_TARGET, PANEL_ROW_LIMIT, ROW_HEIGHT } from "./limits.ts"
 import { file } from "./testing.ts"
 
 /** `count` folders under `src/`, each with `per` files. */
@@ -95,7 +104,7 @@ describe("sizes (FR-005, AC-12)", () => {
     }
   })
 
-  it("takes a box's width from its label only", () => {
+  it("takes a box's width from the wider of its label and its counts (FR-009)", () => {
     const { boxes } = buildBoxes(
       [
         file("src/ui/a.ts"),
@@ -104,13 +113,38 @@ describe("sizes (FR-005, AC-12)", () => {
         file("lib/d.ts"),
       ],
       [
-        { from: "lib/c.ts", to: "src/ui/a.ts", typeOnly: false },
-        { from: "lib/d.ts", to: "src/ui/a.ts", typeOnly: false },
+        {
+          from: "lib/c.ts",
+          to: "src/ui/a.ts",
+          kinds: ["static"],
+          typeOnly: false,
+        },
+        {
+          from: "lib/d.ts",
+          to: "src/ui/a.ts",
+          kinds: ["static"],
+          typeOnly: false,
+        },
       ]
     )
     const [lib, ui] = boxes
-    expect(lib?.width).toBe(textWidth("lib"))
-    expect(ui?.width).toBe(textWidth("ui"))
+    // Both labels are short; the counts line is wider, and it's the width.
+    for (const box of [lib, ui]) {
+      if (!box) throw new Error("no box")
+      expect(box.width).toBe(
+        Math.max(textWidth(box.label), badgesWidth(panelCounts(box)))
+      )
+    }
+    // A long label wins instead.
+    const wide = buildBoxes(
+      [
+        file("src/very-long-folder-name-here/a.ts"),
+        file("src/very-long-folder-name-here/b.ts"),
+      ],
+      []
+    ).boxes[0]
+    if (!wide) throw new Error("no box")
+    expect(wide.width).toBeGreaterThan(badgesWidth(panelCounts(wide)))
     expect(ui?.height).toBeGreaterThan(lib?.height ?? Infinity)
   })
 })
@@ -120,9 +154,9 @@ describe("box edges", () => {
     const { edges, boxes } = buildBoxes(
       [file("a/x.ts"), file("a/y.ts"), file("b/z.ts"), file("b/w.ts")],
       [
-        { from: "a/x.ts", to: "b/z.ts", typeOnly: true },
-        { from: "a/y.ts", to: "b/z.ts", typeOnly: false },
-        { from: "a/x.ts", to: "a/y.ts", typeOnly: false },
+        { from: "a/x.ts", to: "b/z.ts", kinds: ["static"], typeOnly: true },
+        { from: "a/y.ts", to: "b/z.ts", kinds: ["static"], typeOnly: false },
+        { from: "a/x.ts", to: "a/y.ts", kinds: ["static"], typeOnly: false },
       ]
     )
     expect(edges).toEqual([{ from: "a", to: "b", count: 2, typeOnly: false }])
@@ -133,14 +167,42 @@ describe("box edges", () => {
   })
 })
 
-describe("panels (FR-007, FR-008)", () => {
-  it("shows at most PANEL_ROW_LIMIT rows and counts the rest", () => {
+describe("panels (spec 013, FR-001 to FR-007)", () => {
+  it("a scrolling panel is header, one window and two overflow rows tall", () => {
     const { boxes } = buildBoxes(folders(1, PANEL_ROW_LIMIT + 3), [])
     const [box] = boxes
     if (!box) throw new Error("no box")
     const panel = panelOf(box)
-    expect(panel.rows).toHaveLength(PANEL_ROW_LIMIT)
-    expect(panel.more).toBe(3)
+    // 1 header + PANEL_ROW_LIMIT window rows + 2 overflow rows (FR-001,
+    // FR-002): the height no file count past the limit can change (FR-004).
+    expect(panel.height).toBe((1 + PANEL_ROW_LIMIT + 2) * ROW_HEIGHT)
+  })
+
+  it("a panel at the row limit carries no overflow rows (FR-007)", () => {
+    const { boxes } = buildBoxes(folders(1, PANEL_ROW_LIMIT), [])
+    const [box] = boxes
+    if (!box) throw new Error("no box")
+    expect(panelOf(box).height).toBe((1 + PANEL_ROW_LIMIT) * ROW_HEIGHT)
+  })
+
+  it("a small panel is exactly its files tall", () => {
+    const { boxes } = buildBoxes(folders(1, 3), [])
+    const [box] = boxes
+    if (!box) throw new Error("no box")
+    expect(panelOf(box).height).toBe((1 + 3) * ROW_HEIGHT)
+  })
+
+  it("measures its width over the whole box, not a window of it", () => {
+    // The longest name sits past the window: the width must still fit it,
+    // or scrolling it into view would resize the panel (FR-004).
+    const wide = `src/z-${"w".repeat(40)}.ts` // sorts past the window's rows
+    const withWide = buildBoxes(
+      [file(wide), ...folders(1, PANEL_ROW_LIMIT + 3)],
+      []
+    ).boxes[0]
+    const without = buildBoxes(folders(1, PANEL_ROW_LIMIT + 4), []).boxes[0]
+    if (!withWide || !without) throw new Error("no box")
+    expect(panelOf(withWide).width).toBeGreaterThan(panelOf(without).width)
   })
 })
 
@@ -159,12 +221,17 @@ describe("the map input (C-02)", () => {
         parsed,
         detectFrameworks(repository.directory, parsed)
       )
-      expect(input.files.map((f) => [f.path, f.role, f.entryPoint])).toEqual([
-        ["app/page.tsx", "Page routes", true],
-        ["lib/b.ts", "Utilities", false],
+      expect(input.files.map((f) => [f.path, f.role, f.reachedBy])).toEqual([
+        ["app/page.tsx", "Page routes", "page route"],
+        ["lib/b.ts", "Utilities", null],
       ])
       expect(input.edges).toEqual([
-        { from: "app/page.tsx", to: "lib/b.ts", typeOnly: false },
+        {
+          from: "app/page.tsx",
+          to: "lib/b.ts",
+          kinds: ["static"],
+          typeOnly: false,
+        },
       ])
       expect(input.coverage).toBe(1)
     } finally {
@@ -194,6 +261,56 @@ describe("the map input (C-02)", () => {
         ["GET", "/api/hello"],
       ])
       expect(input.routesNotRecovered).toEqual(["Express"])
+    } finally {
+      repository.remove()
+    }
+  })
+})
+
+describe("the counts the map shows (spec 013, AC-04, C-03)", () => {
+  it("every row's and box's fans equal what the pane lists, from the same edges", () => {
+    const repository = makeRepository({
+      "package.json": JSON.stringify({ dependencies: { next: "1" } }),
+      "app/page.tsx": 'import { a } from "../lib/a"',
+      "app/layout.tsx": 'import { a } from "../lib/a"',
+      "lib/a.ts": 'import { b } from "./b"\nexport const a = 1',
+      "lib/b.ts": "export const b = 1",
+    })
+    try {
+      const parsed = parseRepository(repository.directory)
+      if (isTooLarge(parsed)) throw new Error("too large")
+      const input = toMapInput(
+        { repository: "o/r", commit: "c" },
+        parsed,
+        detectFrameworks(repository.directory, parsed)
+      )
+      // The pane lists neighbours from the edge index (spec 004): the rows'
+      // counts must equal those lists' lengths, file for file (FR-011).
+      const index = edgeIndex(input.edges)
+      for (const inputFile of input.files) {
+        const listed = neighbours(index, inputFile.path)
+        expect([inputFile.path, inputFile.fanOut]).toEqual([
+          inputFile.path,
+          listed.dependencies.length,
+        ])
+        expect([inputFile.path, inputFile.fanIn]).toEqual([
+          inputFile.path,
+          listed.dependents.length,
+        ])
+      }
+      // And a box's counts are the files outside it with an edge across,
+      // from the same edges (FR-009).
+      const map = buildBoxes(input.files, input.edges)
+      for (const box of map.boxes) {
+        const outside = new Set(
+          box.files.flatMap((path) =>
+            neighbours(index, path).dependents.filter(
+              (other) => map.boxOf.get(other) !== box.id
+            )
+          )
+        )
+        expect(box.fanIn).toBe(outside.size)
+      }
     } finally {
       repository.remove()
     }

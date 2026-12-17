@@ -67,7 +67,8 @@ export async function handleChat(
 
   const storage = await requestStorage()
   const read = await readStoredAnalysis(storage, analysisId)
-  if (read?.result == null) return refuse(404, "This analysis has no map yet.")
+  if (read?.result.state !== "current")
+    return refuse(404, "This analysis has no map yet.")
   const { analysis, result } = read
 
   // That it was asked, never what (`012` FR-002, FR-003).

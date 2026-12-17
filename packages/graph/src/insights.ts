@@ -2,7 +2,11 @@ import { UNIDENTIFIED } from "@workspace/frameworks/taxonomy"
 import { compareText } from "@workspace/parser/paths"
 
 import { countOf } from "./boxes.ts"
-import { HEAVY_FAN_IN, OVERSIZED_LINES } from "./limits.ts"
+import {
+  FAR_OUT_RANGES,
+  HEAVY_FAN_IN_FLOOR,
+  OVERSIZED_LINES,
+} from "./limits.ts"
 import type { MapEdge, MapFile } from "./input.ts"
 
 /**
@@ -15,10 +19,45 @@ export type Insight =
   | { kind: "cycle"; files: Array<string> }
   | { kind: "oversized"; file: string; lines: number }
 
+/**
+ * What a kind of insight means, stated once under its heading in the
+ * glossary's words, so someone new to the repository knows what they're
+ * looking at (spec 013, FR-021). Fixed strings, one per kind — no model
+ * anywhere near the insights (D-10), and no count anywhere, so the section
+ * never reads as a number of issues found (FR-022, `005` C-05).
+ */
+export const KIND_SENTENCES: Record<Insight["kind"], string> = {
+  unimported:
+    "Nothing imports these files, and no framework or tool reaches them.",
+  "heavily imported":
+    "Far more files import these than import a typical file here.",
+  cycle:
+    "Each file in a loop imports the next, and the last imports the first.",
+  oversized: `These files are over ${OVERSIZED_LINES} lines long.`,
+}
+
 /** A piece of a fixed sentence: words, or a file someone can choose. */
 export type SentencePart = string | { file: string }
 
 const byPath = (a: MapFile, b: MapFile) => compareText(a.path, b.path)
+
+/**
+ * The far-out fence over a distribution (spec 013, FR-020): the upper
+ * quartile plus `FAR_OUT_RANGES` interquartile ranges — Tukey's fence at
+ * its usual outer reach. Quartiles by nearest rank over the sorted values.
+ * Past it is unusual *in this distribution*, which a fixed threshold could
+ * never say: fifteen dependents is nothing in a large repository and
+ * unheard of in a small one.
+ */
+export function farOutFence(values: ReadonlyArray<number>): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const rank = (p: number) =>
+    sorted[Math.min(sorted.length, Math.ceil(p * sorted.length)) - 1] ?? 0
+  const q1 = rank(0.25)
+  const q3 = rank(0.75)
+  return q3 + FAR_OUT_RANGES * (q3 - q1)
+}
 
 /**
  * Every insight (FR-001 to FR-007): unimported files, heavily imported
@@ -30,14 +69,24 @@ export function insights(input: {
   edges: ReadonlyArray<MapEdge>
 }): Array<Insight> {
   const files = [...input.files].sort(byPath)
+  // The fence is over what imported files carry: the many files nothing
+  // imports would pin both quartiles to zero (spec 013, FR-020).
+  const fence = farOutFence(
+    files.filter((f) => f.fanIn > 0).map((f) => f.fanIn)
+  )
   return [
     // A file no convention identifies is reached by tools as often as not,
     // so that nothing imports it says nothing about it (C-02).
     ...files
-      .filter((f) => f.fanIn === 0 && !f.entryPoint && f.role !== UNIDENTIFIED)
+      .filter(
+        (f) => f.fanIn === 0 && f.reachedBy === null && f.role !== UNIDENTIFIED
+      )
       .map((f): Insight => ({ kind: "unimported", file: f.path })),
+    // Unusual in this repository, not in the abstract (spec 013, FR-020):
+    // past the fence of what imported files carry, and never below the
+    // floor, however flat the repository.
     ...files
-      .filter((f) => f.fanIn >= HEAVY_FAN_IN)
+      .filter((f) => f.fanIn >= HEAVY_FAN_IN_FLOOR && f.fanIn > fence)
       .map((f): Insight => ({
         kind: "heavily imported",
         file: f.path,

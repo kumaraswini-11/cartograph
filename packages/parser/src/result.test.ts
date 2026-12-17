@@ -5,7 +5,12 @@ import { ZodError } from "zod"
 
 import { measureCoverage } from "./coverage.ts"
 import { parseRepository } from "./parse.ts"
-import { isTooLarge, readResult, writeResult } from "./result.ts"
+import {
+  isTooLarge,
+  readResult,
+  SCHEMA_VERSION,
+  writeResult,
+} from "./result.ts"
 import type { ParsedRepository } from "./result.ts"
 import { makeRepository } from "./testing.ts"
 import type { Repository } from "./testing.ts"
@@ -127,7 +132,10 @@ describe("the result (FR-021, FR-022)", () => {
   it("rejects a file that doesn't match the schema", () => {
     parsed(files)
     const out = join(repository?.directory ?? "", "bad.json")
-    writeFileSync(out, JSON.stringify({ schemaVersion: 1, files: "nope" }))
+    writeFileSync(
+      out,
+      JSON.stringify({ schemaVersion: SCHEMA_VERSION, files: "nope" })
+    )
     expect(() => readResult(out)).toThrow(ZodError)
   })
 

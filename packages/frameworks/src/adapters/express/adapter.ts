@@ -28,13 +28,15 @@ export const expressAdapter: Adapter = {
   recognises: (declared) => declared.has("express"),
   describe(pkg) {
     const roles = new Map<string, string>()
-    const entryPoints = new Set<string>()
+    const entryPoints = new Map<string, string>()
     for (const path of pkg.files) {
       const role = roleFromFolders(localPath(pkg, path), FOLDER_ROLES)
       if (role) roles.set(path, role)
       const file = pkg.syntax(path)
       if (file && memberCalls(file.program, "listen").length > 0) {
-        entryPoints.add(path)
+        // The file that starts listening is what the server runs (spec 013,
+        // FR-025).
+        entryPoints.set(path, "server entry")
       }
     }
     // Assembled at runtime from routers and variables (spec 002, C-06).

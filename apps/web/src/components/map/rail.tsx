@@ -45,11 +45,16 @@ export function Rail({ taxonomy }: { taxonomy: ReadonlyArray<TaxonomyEntry> }) {
             <SidebarMenu>
               {taxonomy.map((entry) => {
                 const chosen = role === entry.role
+                // A role no file holds stays in its fixed place, disabled
+                // (spec 013, FR-037): choosing it could only dim the whole
+                // map, and the fixed order never shifts under the reader.
+                const empty = entry.files === 0
                 return (
                   <SidebarMenuItem key={entry.role}>
                     <SidebarMenuButton
                       isActive={chosen}
                       aria-pressed={chosen}
+                      disabled={empty}
                       onClick={() => chooseRole(chosen ? null : entry.role)}
                     >
                       <TierSwatch tier={entry.tier} className="size-2.5" />

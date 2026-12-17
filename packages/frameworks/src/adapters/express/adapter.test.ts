@@ -27,18 +27,18 @@ describe("Express (FR-012, FR-018, AC-05)", () => {
       { path: "", framework: "Express", routesRecovered: false },
     ])
     expect(roles(result)).toEqual([
-      ["src/app.js", "Unidentified", false],
-      ["src/config/config.js", "Configuration", false],
-      ["src/controller/admin.js", "Controllers", false],
-      ["src/controllers/user.controller.js", "Controllers", false],
-      ["src/index.js", "Unidentified", true],
-      ["src/middlewares/auth.js", "Middleware", false],
-      ["src/models/user.model.js", "Models", false],
-      ["src/route/admin.js", "Routes", false],
-      ["src/routes/v1/user.route.js", "Routes", false],
-      ["src/services/user.service.js", "Services", false],
-      ["src/utils/catchAsync.js", "Utilities", false],
-      ["src/validations/user.validation.js", "Validations", false],
+      ["src/app.js", "Unidentified", null],
+      ["src/config/config.js", "Configuration", null],
+      ["src/controller/admin.js", "Controllers", null],
+      ["src/controllers/user.controller.js", "Controllers", null],
+      ["src/index.js", "Unidentified", "server entry"],
+      ["src/middlewares/auth.js", "Middleware", null],
+      ["src/models/user.model.js", "Models", null],
+      ["src/route/admin.js", "Routes", null],
+      ["src/routes/v1/user.route.js", "Routes", null],
+      ["src/services/user.service.js", "Services", null],
+      ["src/utils/catchAsync.js", "Utilities", null],
+      ["src/validations/user.validation.js", "Validations", null],
     ])
     expect(result.routes).toEqual([])
   })

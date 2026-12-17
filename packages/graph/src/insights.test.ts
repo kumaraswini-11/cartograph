@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest"
 
-import { cycles, insights, sentenceOf, sentenceText } from "./insights.ts"
-import { HEAVY_FAN_IN, OVERSIZED_LINES } from "./limits.ts"
+import {
+  cycles,
+  farOutFence,
+  insights,
+  sentenceOf,
+  sentenceText,
+} from "./insights.ts"
+import {
+  FAR_OUT_RANGES,
+  HEAVY_FAN_IN_FLOOR,
+  OVERSIZED_LINES,
+} from "./limits.ts"
 import { edge, file } from "./testing.ts"
 import type { MapFile } from "./input.ts"
 
@@ -20,34 +30,74 @@ describe("unimported files (FR-002, C-02)", () => {
   })
 
   it("leaves out a page nothing imports, and a file with no role (AC-02)", () => {
-    const page = counted("app/page.tsx", { fanIn: 0, entryPoint: true })
+    const page = counted("app/page.tsx", { fanIn: 0, reachedBy: "page route" })
     const unknown = { ...file("test/auth.js"), fanIn: 0 }
     expect(kinds([page, unknown])).toEqual([])
   })
 })
 
-describe("thresholds (FR-003, FR-004, AC-09)", () => {
-  it("lists only files at the threshold, not one below", () => {
+describe("the far-out fence (spec 013, FR-020, AC-08)", () => {
+  it("sits the upper quartile plus FAR_OUT_RANGES interquartile ranges", () => {
+    // Sorted 1..8: nearest-rank quartiles 2 and 6, the range 4, the fence 6 + 3×4.
+    expect(farOutFence([8, 3, 1, 7, 2, 6, 4, 5])).toBe(6 + FAR_OUT_RANGES * 4)
+  })
+
+  it("never separates a flat distribution: zero range, the fence at the one value", () => {
+    // Every imported file at 2: nothing is unusual, however many files.
+    expect(farOutFence([2, 2, 2, 2, 2])).toBe(2)
+  })
+
+  it("of a tiny repository sits low, and the floor does the work instead", () => {
+    // Quartiles both 1: the fence sits at 1, far under the floor.
+    expect(farOutFence([1, 1, 1, 2])).toBeLessThan(HEAVY_FAN_IN_FLOOR)
+  })
+
+  it("of a skewed one lets only the far tail past", () => {
+    // Many at 1, some at 2, one at 30: quartiles 1 and 2, fence 2 + 3×1 = 5.
+    const skewed = [...Array(12).fill(1), ...Array(4).fill(2), 30]
+    expect(farOutFence(skewed)).toBe(2 + FAR_OUT_RANGES * 1)
+  })
+})
+
+describe("thresholds (spec 013 FR-020; `005` FR-004)", () => {
+  it("lists only what passes the fence and the floor, nothing at or below either", () => {
+    // Imported fan-ins 1, 5, 10 and 40: quartiles 1 and 10, the fence 37.
+    // The file at the floor (5) is short of the fence; the one at 10 sits
+    // under it; only the one past both is heavily imported.
     const found = kinds([
-      counted("a.ts", { fanIn: HEAVY_FAN_IN - 1 }),
-      counted("b.ts", { fanIn: HEAVY_FAN_IN }),
-      counted("c.ts", { fanIn: 1, lines: OVERSIZED_LINES - 1 }),
-      counted("d.ts", { fanIn: 1, lines: OVERSIZED_LINES }),
+      counted("flat.ts", { fanIn: 1 }),
+      counted("floor.ts", { fanIn: HEAVY_FAN_IN_FLOOR }),
+      counted("under.ts", { fanIn: 10 }),
+      counted("past.ts", { fanIn: 40 }),
     ])
     expect(found).toEqual([
-      { kind: "heavily imported", file: "b.ts", fanIn: HEAVY_FAN_IN },
-      { kind: "oversized", file: "d.ts", lines: OVERSIZED_LINES },
+      { kind: "heavily imported", file: "past.ts", fanIn: 40 },
     ])
   })
 
   it("lists a file oversized and heavily imported under both kinds", () => {
+    // Mass at 1 pins the fence low, so 6 is past it and the floor.
     const both = counted("big.ts", {
-      fanIn: HEAVY_FAN_IN,
+      fanIn: HEAVY_FAN_IN_FLOOR + 1,
       lines: OVERSIZED_LINES,
     })
-    expect(kinds([both]).map((i) => i.kind)).toEqual([
-      "heavily imported",
-      "oversized",
+    expect(
+      kinds([
+        both,
+        counted("a.ts", { fanIn: 1 }),
+        counted("b.ts", { fanIn: 1 }),
+        counted("c.ts", { fanIn: 1 }),
+      ]).map((i) => i.kind)
+    ).toEqual(["heavily imported", "oversized"])
+  })
+
+  it("lists only files at the oversized lines, not one below", () => {
+    const found = kinds([
+      counted("c.ts", { fanIn: 1, lines: OVERSIZED_LINES - 1 }),
+      counted("d.ts", { fanIn: 1, lines: OVERSIZED_LINES }),
+    ])
+    expect(found).toEqual([
+      { kind: "oversized", file: "d.ts", lines: OVERSIZED_LINES },
     ])
   })
 })
@@ -143,6 +193,10 @@ describe("the insights' order and sentences", () => {
       counted("lib/big.ts", { fanIn: 1, lines: 812 }),
       counted("lib/utils.ts", { fanIn: 66 }),
       counted("components/ui/badge.tsx", { fanIn: 0 }),
+      // Mass at the low end, so the fence sits under 66 (spec 013, FR-020).
+      counted("lib/a.ts", { fanIn: 1 }),
+      counted("lib/b.ts", { fanIn: 1 }),
+      counted("lib/c.ts", { fanIn: 1 }),
     ],
     [edge("a.ts", "b.ts"), edge("b.ts", "a.ts")]
   )

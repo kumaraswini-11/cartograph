@@ -43,26 +43,34 @@ const SCRIPT_FILE = new RegExp(
 )
 
 /**
- * The files a manifest names (spec 002, FR-007), relative to its package:
- * its main, module, browser and types files, every `exports` and `bin`
- * target, and each file path in its scripts.
+ * The entry files a manifest names (spec 002, FR-007), relative to its
+ * package: its main, module, browser and types files and every `exports`
+ * and `bin` target. These the package itself offers (spec 013, FR-025:
+ * reached by the package manifest).
  */
-export function namedFiles(manifest: Manifest | undefined): Array<string> {
+export function manifestEntries(manifest: Manifest | undefined): Array<string> {
   if (!manifest) return []
-  const named = [
+  return [
     ...["main", "module", "browser", "types", "typings"].flatMap((field) =>
       typeof manifest[field] === "string" ? [manifest[field]] : []
     ),
     ...strings(manifest.exports),
     ...strings(manifest.bin),
   ]
-  const scripts = manifest.scripts
-  if (isObject(scripts)) {
-    for (const command of Object.values(scripts)) {
-      if (typeof command !== "string") continue
-      for (const token of command.split(/[\s"'=]+|&&|\|\|?|;/)) {
-        if (SCRIPT_FILE.test(token)) named.push(token)
-      }
+}
+
+/**
+ * The source files a manifest's scripts point at (spec 002, FR-007),
+ * relative to its package: `node scripts/seed.ts` names `scripts/seed.ts`.
+ */
+export function scriptFiles(manifest: Manifest | undefined): Array<string> {
+  const scripts = manifest?.scripts
+  if (!isObject(scripts)) return []
+  const named: Array<string> = []
+  for (const command of Object.values(scripts)) {
+    if (typeof command !== "string") continue
+    for (const token of command.split(/[\s"'=]+|&&|\|\|?|;/)) {
+      if (SCRIPT_FILE.test(token)) named.push(token)
     }
   }
   return named

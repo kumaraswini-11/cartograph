@@ -22,7 +22,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   return (
-    <main className="flex min-h-svh p-6">
+    <main className="flex min-h-svh flex-col gap-6 p-6">
       <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
         <div className="flex items-center justify-between gap-4">
           <h1 className="font-medium">Cartograph</h1>
@@ -32,6 +32,10 @@ function Home() {
           A dependency map of any public TypeScript or JavaScript repository,
           drawn from the code itself.
         </p>
+        <p>
+          An analysis carries the map, the blast radius of every file, and
+          answers grounded in the parsed facts. Nothing on the map is guessed.
+        </p>
         <Link
           to="/dashboard"
           className={buttonVariants({ className: "self-start" })}
@@ -39,6 +43,17 @@ function Home() {
           Map a repository
         </Link>
       </div>
+      {/* The picture (spec 013, FR-038): the map the product itself draws of
+          vercel/commerce, captured by scripts/map-home.ts — never a mockup.
+          Width and height reserve its ratio, so nothing shifts as it loads. */}
+      <img
+        src="/map-home.webp"
+        alt="Cartograph's map of the vercel/commerce repository: folders as boxes joined by the imports parsed between them, the roles rail and the run's summary beside"
+        width={1152}
+        height={720}
+        fetchPriority="high"
+        className="h-auto w-full max-w-3xl rounded-md border"
+      />
     </main>
   )
 }

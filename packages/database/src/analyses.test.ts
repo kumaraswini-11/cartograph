@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { listAnalyses, readAnalysis, readResult } from "./analyses.ts"
+import {
+  DASHBOARD_LIMIT,
+  listAnalyses,
+  readAnalysis,
+  readResult,
+} from "./analyses.ts"
 import { storageClient } from "./client.ts"
 
 afterEach(() => vi.unstubAllGlobals())
@@ -26,32 +31,50 @@ const storage = () =>
   })
 
 describe("listing analyses (spec 007, FR-006, C-02)", () => {
-  it("asks for each analysis with its newest run, and names no organization", async () => {
+  it("asks for each analysis with its newest run, the latest first and capped, naming no organization (spec 013, FR-031, FR-034)", async () => {
     const urls = respondWith([])
     await listAnalyses(storage())
     expect(urls).toHaveLength(1)
     const url = urls[0]
     expect(url?.pathname).toBe("/rest/v1/analyses")
     expect(url?.searchParams.get("select")).toBe(
-      "id,repository,runs(state,stale,started_at)"
+      "id,repository,runs(state,stale,commit,started_at,finished_at)"
     )
+    expect(url?.searchParams.get("order")).toBe("created_at.desc")
+    expect(url?.searchParams.get("limit")).toBe(String(DASHBOARD_LIMIT))
     expect(url?.searchParams.get("runs.order")).toBe("started_at.desc")
     expect(url?.searchParams.get("runs.limit")).toBe("1")
     // The policies decide whose rows come back; the query never says (C-02).
     expect(url?.search).not.toMatch(/organization/)
   })
 
-  it("gives each analysis its latest run's state and staleness, or none", async () => {
+  it("gives each analysis its latest run with its commit and times, or none", async () => {
     respondWith([
       {
         id: "a",
         repository: "owner/a",
-        runs: [{ state: "done", stale: false, started_at: "t" }],
+        runs: [
+          {
+            state: "done",
+            stale: false,
+            commit: "abc",
+            started_at: "t1",
+            finished_at: "t2",
+          },
+        ],
       },
       {
         id: "b",
         repository: "owner/b",
-        runs: [{ state: "parsing", stale: true, started_at: "t" }],
+        runs: [
+          {
+            state: "parsing",
+            stale: true,
+            commit: null,
+            started_at: "t1",
+            finished_at: null,
+          },
+        ],
       },
       { id: "c", repository: "owner/c", runs: [] },
     ])
@@ -59,12 +82,24 @@ describe("listing analyses (spec 007, FR-006, C-02)", () => {
       {
         id: "a",
         repository: "owner/a",
-        latestRun: { state: "done", stale: false },
+        latestRun: {
+          state: "done",
+          stale: false,
+          commit: "abc",
+          startedAt: "t1",
+          finishedAt: "t2",
+        },
       },
       {
         id: "b",
         repository: "owner/b",
-        latestRun: { state: "parsing", stale: true },
+        latestRun: {
+          state: "parsing",
+          stale: true,
+          commit: null,
+          startedAt: "t1",
+          finishedAt: null,
+        },
       },
       { id: "c", repository: "owner/c", latestRun: null },
     ])
@@ -137,12 +172,16 @@ describe("reading an analysis (spec 008, FR-010, FR-014)", () => {
       commit: "c",
       parsed: { files: [] },
       detection: {},
+      parser_version: 1,
+      detection_version: 2,
       stored_at: "t",
     })
     expect(await readResult(storage(), "a")).toEqual({
       commit: "c",
       parsed: { files: [] },
       detection: {},
+      parserVersion: 1,
+      detectionVersion: 2,
       storedAt: "t",
     })
   })

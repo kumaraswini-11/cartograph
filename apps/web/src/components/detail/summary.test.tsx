@@ -8,6 +8,7 @@ import { SidebarProvider } from "@workspace/ui/components/shadcn-ui/sidebar"
 
 import { Summary } from "./summary"
 import { MapDataProvider } from "@/components/map/map-data"
+import { CentreProvider } from "@/components/map/centre"
 import { HoverProvider } from "@/components/map/map-hover"
 import { MapStateProvider } from "@/components/map/map-state"
 
@@ -20,14 +21,20 @@ const file = (path: string, fanIn: number): MapFile => ({
   fanIn,
   fanOut: 0,
   role: "Utilities",
-  entryPoint: false,
+  reachedBy: null,
+  exports: [],
 })
 
 const input = (overrides: Partial<MapInput> = {}): MapInput => ({
   repository: "owner/name",
   commit: "0".repeat(40),
   files: Array.from({ length: DEPENDED }, (_, i) =>
-    file(`lib/f${String(i).padStart(2, "0")}.ts`, i + 1)
+    // A ramp of fan-ins with one far out: in a flat ramp nothing is
+    // unusual, so the fence (spec 013, FR-020) finds nothing without it.
+    file(
+      `lib/f${String(i).padStart(2, "0")}.ts`,
+      i === DEPENDED - 1 ? 60 : i + 1
+    )
   ),
   edges: [],
   taxonomy: [{ role: "Unidentified", tier: "unidentified", files: 3 }],
@@ -50,9 +57,11 @@ const render = (map: MapInput) =>
     <MapDataProvider input={map}>
       <MapStateProvider>
         <HoverProvider>
-          <SidebarProvider>
-            <Summary />
-          </SidebarProvider>
+          <CentreProvider>
+            <SidebarProvider>
+              <Summary />
+            </SidebarProvider>
+          </CentreProvider>
         </HoverProvider>
       </MapStateProvider>
     </MapDataProvider>
@@ -98,36 +107,6 @@ describe("the summary (spec 004)", () => {
     expect(html).toContain("Not recovered")
   })
 })
-
-describe("the routes (spec 005, FR-010, FR-012)", () => {
-  it("lists method, path and file, the file a button (FR-010, FR-011)", () => {
-    const html = render(input())
-    for (const head of ["Method", "Path", "File"]) {
-      expect(html).toContain(`scope="col"`)
-      expect(html).toMatch(new RegExp(`<th[^>]*>${head}</th>`))
-    }
-    expect(html.match(/<tr data-slot="table-row"/g)).toHaveLength(1 + 6)
-    expect(html).toContain(`aria-label="route.ts app"`)
-  })
-
-  it("says the code has none, or which frameworks' routes can't be recovered", () => {
-    expect(render(input({ routes: [] }))).toContain("No routes in the code.")
-    const express = render(
-      input({ routes: [], routesNotRecovered: ["Express", "React"] })
-    )
-    expect(express).toContain(
-      "Express and React routes can't be recovered exactly."
-    )
-    expect(express).not.toContain("<table")
-    // Some routes, some left out: the table says so (plan D-06).
-    const some = render(input({ routesNotRecovered: ["Next.js"] }))
-    expect(some).toContain("<table")
-    expect(some).toContain(
-      "Next.js routes that can't be recovered exactly aren't listed."
-    )
-  })
-})
-
 describe("the insights (spec 005, FR-006 to FR-009)", () => {
   /** From the section's heading on. */
   const section = (html: string) =>
@@ -146,9 +125,9 @@ describe("the insights (spec 005, FR-006 to FR-009)", () => {
     const html = section(render(input()))
     expect(html).not.toContain("Cycles")
     expect(html).not.toContain("Unimported files")
-    // The only figure is the one in the sentence itself.
+    // The only figures are the ones in the sentence itself.
     const text = html.replace(/<[^>]+>/g, " ")
-    expect(text.match(/\d+/g)).toEqual([String(DEPENDED), "14"])
+    expect(text.match(/\d+/g)).toEqual(["60", "14"])
   })
 
   it("say there are none when there are none", () => {

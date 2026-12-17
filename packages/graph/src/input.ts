@@ -1,5 +1,5 @@
 import type { Detection, Route, TaxonomyEntry } from "@workspace/frameworks"
-import type { ParsedRepository } from "@workspace/parser"
+import type { ImportKind, ParsedRepository } from "@workspace/parser"
 
 export type MapFile = {
   path: string
@@ -9,10 +9,22 @@ export type MapFile = {
   fanIn: number
   fanOut: number
   role: string
-  entryPoint: boolean
+  /**
+   * The convention that reaches it without an import, or null when only
+   * imports reach it (spec 013, FR-025).
+   */
+  reachedBy: string | null
+  /** The names it exports, sorted, deduplicated (spec 013, FR-024). */
+  exports: Array<string>
 }
 
-export type MapEdge = { from: string; to: string; typeOnly: boolean }
+export type MapEdge = {
+  from: string
+  to: string
+  /** Every kind of import behind the edge (spec 013, FR-023). */
+  kinds: Array<ImportKind>
+  typeOnly: boolean
+}
 
 /** What the map draws, derived from the parser's and detection's results. */
 export type MapInput = {
@@ -64,12 +76,14 @@ export function toMapInput(
         fanIn: file.fanIn,
         fanOut: file.fanOut,
         role: detected.role,
-        entryPoint: detected.entryPoint,
+        reachedBy: detected.reachedBy,
+        exports: file.exports,
       }
     }),
-    edges: parsed.edges.map(({ from, to, typeOnly }) => ({
+    edges: parsed.edges.map(({ from, to, kinds, typeOnly }) => ({
       from,
       to,
+      kinds,
       typeOnly,
     })),
     taxonomy: detection.taxonomy,

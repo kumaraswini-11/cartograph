@@ -90,7 +90,7 @@ Each of these is a check that runs, not a promise.
 - **Privacy by default.** Error reports and product events never carry source, explanation or chat text, or an email. Analytics keep nothing on the device, so there's no cookie banner to click through.
 - **Accessible.** Every page is rendered and audited with axe-core against WCAG 2.2 AA in the tests; contrast and target size are checked in a real browser, in light and dark.
 - **Fast where it's heavy.** The map's layout runs in a Web Worker, off the page's main thread; the targets are Core Web Vitals' "good" thresholds, measured from real page loads.
-- **Specified before it's built.** Thirteen specs, each with requirements, constraints and acceptance criteria, and decision records for the choices that are hard to reverse.
+- **Specified before it's built.** Fourteen specs, each with requirements, constraints and acceptance criteria, and decision records for the choices that are hard to reverse.
 
 ## What's next
 
@@ -250,7 +250,7 @@ repository.
 
 - [Project doc](docs/project-doc.md): what Cartograph is and why each decision was made
 - [Glossary](CONTEXT.md): one meaning per term, used by the specs, the code and the interface
-- [Specs](docs/specs/README.md): the thirteen capabilities, in build order
+- [Specs](docs/specs/README.md): the fourteen capabilities, in build order
 - [Decision records](docs/adr/): hard-to-reverse choices, with the trade-off behind each
 - [AGENTS.md](AGENTS.md): how to work in this repository: the rules for packages, the interface, rendering, performance and accessibility
 - [Future improvements](docs/future-improvements.md): ideas for later, and how Cartograph compares with other repository tools

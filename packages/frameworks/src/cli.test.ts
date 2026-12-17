@@ -6,7 +6,7 @@ import { makeRepository } from "@workspace/parser/testing"
 import type { Repository } from "@workspace/parser/testing"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { readDetection } from "./result.ts"
+import { DETECTION_SCHEMA_VERSION, readDetection } from "./result.ts"
 import { manifest } from "./testing.ts"
 
 const CLI = join(import.meta.dirname, "cli.ts")
@@ -36,7 +36,9 @@ describe("detect <directory> [--out <file>]", { timeout: 30_000 }, () => {
     repository = makeRepository({ "a.ts": "" })
     const out = join(repository.directory, "detection.json")
     expect(run(repository.directory, "--out", out).status).toBe(0)
-    expect(readDetection(out)).toMatchObject({ schemaVersion: 2 })
+    expect(readDetection(out)).toMatchObject({
+      schemaVersion: DETECTION_SCHEMA_VERSION,
+    })
   })
 
   it("prints its usage and exits 2 when called wrongly", () => {

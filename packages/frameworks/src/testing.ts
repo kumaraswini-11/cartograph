@@ -29,9 +29,9 @@ export const manifest = (packages: Array<string>, extra: object = {}) =>
     ...extra,
   })
 
-/** [path, role, entryPoint] for each file. */
+/** [path, role, reachedBy] for each file. */
 export const roles = (result: Detection) =>
-  result.files.map((f) => [f.path, f.role, f.entryPoint])
+  result.files.map((f) => [f.path, f.role, f.reachedBy])
 
 /** "METHOD path" for each route. */
 export const routes = (result: Detection) =>

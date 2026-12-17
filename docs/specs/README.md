@@ -1,6 +1,6 @@
 # Specs
 
-Cartograph is specified as thirteen specs, `000` to `012`. Each one covers a
+Cartograph is specified as fourteen specs, `000` to `013`. Each one covers a
 single capability: what it must do, why, the rules it must keep, and how to
 check that it's done.
 
@@ -55,21 +55,22 @@ Turborepo. The choices, the reasons and the alternatives are in
 
 ## The specs
 
-| Spec                            | Milestone       | Delivers                                                                                                | Depends on    |
-| ------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- | ------------- |
-| `000-platform-requirements`     | M0 Foundation   | What the platform must provide, as capabilities; a deployed, checked empty application                  | none          |
-| `001-repository-parser`         | M1 Engine       | Files, edges, folders and coverage from a directory on disk; the data contract                          | 000           |
-| `002-framework-detection`       | M1 Engine       | Framework adapters, file roles, exact routes, the role taxonomy                                         | 001           |
-| `003-dependency-map`            | M2 Explorer     | The three-column shell, folding, folder panels, selection, the role rail                                | 001, 002      |
-| `004-detail-pane`               | M2 Explorer     | The detail pane, neighbours, blast radius and dependency chain                                          | 003           |
-| `005-structural-insights`       | M2 Explorer     | Cycles, unimported files, heavily imported files, oversized files; the routes table                     | 002, 004      |
-| `006-sign-in-and-organizations` | M3 Platform     | Sign-in, organizations, invitations, protected pages                                                    | 000           |
-| `007-organization-dashboard`    | M3 Platform     | Storage with row-level access by organization; the dashboard                                            | 006           |
-| `008-repository-analysis`       | M3 Platform     | A public repository URL in, a stored map out, with live progress                                        | 001, 002, 007 |
-| `009-file-explanations`         | M4 Intelligence | Traced, cached explanations of files and folders, written from their real neighbours                    | 004, 008      |
-| `010-repository-chat`           | M4 Intelligence | Questions answered by looking facts up, with every lookup shown                                         | 004, 009      |
-| `011-ai-evaluation`             | M4 Intelligence | AI answer quality measured as a number, for explanations and chat                                       | 009, 010      |
-| `012-production-readiness`      | M5 Ship         | Errors and product events, security headers, limits, speed and accessibility, the ship criteria checked | all           |
+| Spec                            | Milestone       | Delivers                                                                                                | Depends on                   |
+| ------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `000-platform-requirements`     | M0 Foundation   | What the platform must provide, as capabilities; a deployed, checked empty application                  | none                         |
+| `001-repository-parser`         | M1 Engine       | Files, edges, folders and coverage from a directory on disk; the data contract                          | 000                          |
+| `002-framework-detection`       | M1 Engine       | Framework adapters, file roles, exact routes, the role taxonomy                                         | 001                          |
+| `003-dependency-map`            | M2 Explorer     | The three-column shell, folding, folder panels, selection, the role rail                                | 001, 002                     |
+| `004-detail-pane`               | M2 Explorer     | The detail pane, neighbours, blast radius and dependency chain                                          | 003                          |
+| `005-structural-insights`       | M2 Explorer     | Cycles, unimported files, heavily imported files, oversized files; the routes table                     | 002, 004                     |
+| `006-sign-in-and-organizations` | M3 Platform     | Sign-in, organizations, invitations, protected pages                                                    | 000                          |
+| `007-organization-dashboard`    | M3 Platform     | Storage with row-level access by organization; the dashboard                                            | 006                          |
+| `008-repository-analysis`       | M3 Platform     | A public repository URL in, a stored map out, with live progress                                        | 001, 002, 007                |
+| `009-file-explanations`         | M4 Intelligence | Traced, cached explanations of files and folders, written from their real neighbours                    | 004, 008                     |
+| `010-repository-chat`           | M4 Intelligence | Questions answered by looking facts up, with every lookup shown                                         | 004, 009                     |
+| `011-ai-evaluation`             | M4 Intelligence | AI answer quality measured as a number, for explanations and chat                                       | 009, 010                     |
+| `012-production-readiness`      | M5 Ship         | Errors and product events, security headers, limits, speed and accessibility, the ship criteria checked | all                          |
+| `013-density`                   | M6 Depth        | Scrolling panels, counts and edge kinds on the map, exports, the routes view, versioned results         | 003, 004, 005, 007, 008, 009 |
 
 A spec can start once every spec it depends on is done. The order above is
 the recommended one; any order that respects the dependencies works.

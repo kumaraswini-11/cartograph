@@ -447,7 +447,7 @@ export const nestjsAdapter: Adapter = {
   recognises: (declared) => declared.has("@nestjs/core"),
   describe(pkg) {
     const roles = new Map<string, string>()
-    const entryPoints = new Set<string>()
+    const entryPoints = new Map<string, string>()
     const routes: Array<Route> = []
     const settings = settingsOf(pkg)
     // Without readable settings it gives no routes rather than routes that
@@ -464,7 +464,8 @@ export const nestjsAdapter: Adapter = {
         SUFFIX_ROLES[suffix] ?? (file ? decoratorRole(file) : undefined)
       if (role) roles.set(path, role)
       if (!file) continue
-      if (createsApplication(file)) entryPoints.add(path)
+      // NestFactory.create is where the server starts (spec 013, FR-025).
+      if (createsApplication(file)) entryPoints.set(path, "server entry")
       if (settings && !isTestFile(localPath(pkg, path))) {
         const found = routesOf(path, file, settings)
         routes.push(...found.routes)

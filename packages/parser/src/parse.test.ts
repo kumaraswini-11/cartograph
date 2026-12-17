@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest"
 
 import { countLines, parseRepository } from "./parse.ts"
 import { folderOf } from "./paths.ts"
-import { isTooLarge } from "./result.ts"
+import { isTooLarge, SCHEMA_VERSION } from "./result.ts"
 import type { ParsedRepository } from "./result.ts"
 import { makeRepository } from "./testing.ts"
 import type { Repository } from "./testing.ts"
@@ -95,7 +95,7 @@ describe("limits", () => {
   it("over the file limit, reports the count and parses nothing (AC-08)", () => {
     repository = makeRepository({ "a.ts": "", "b.ts": "", "c.ts": "" })
     expect(parseRepository(repository.directory, { maxFiles: 2 })).toEqual({
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       tooLarge: { files: 3, maxFiles: 2 },
     })
   })

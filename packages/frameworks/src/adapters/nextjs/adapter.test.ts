@@ -31,22 +31,22 @@ describe("the app folder (FR-010, FR-014, AC-01, AC-08)", () => {
       { path: "", framework: "Next.js", routesRecovered: true },
     ])
     expect(roles(result)).toEqual([
-      ["app/(shop)/cart/page.tsx", "Page routes", true],
-      ["app/@modal/default.tsx", "Loading and error UI", true],
-      ["app/_lib/data.ts", "Utilities", false],
-      ["app/api/posts/route.ts", "API endpoints", true],
-      ["app/blog/_components/post.tsx", "Components", false],
-      ["app/layout.tsx", "Layouts", true],
-      ["app/loading.tsx", "Loading and error UI", true],
-      ["app/opengraph-image.tsx", "Metadata files", true],
-      ["app/page.tsx", "Page routes", true],
-      ["components/button.tsx", "Components", false],
-      ["hooks/use-cart.ts", "Hooks", false],
-      ["instrumentation.ts", "Instrumentation", true],
-      ["lib/actions.ts", "Server actions", false],
-      ["lib/utils.ts", "Utilities", false],
-      ["next.config.ts", "Configuration", true],
-      ["proxy.ts", "Proxy", true],
+      ["app/(shop)/cart/page.tsx", "Page routes", "page route"],
+      ["app/@modal/default.tsx", "Loading and error UI", "route UI"],
+      ["app/_lib/data.ts", "Utilities", null],
+      ["app/api/posts/route.ts", "API endpoints", "route handler"],
+      ["app/blog/_components/post.tsx", "Components", null],
+      ["app/layout.tsx", "Layouts", "layout"],
+      ["app/loading.tsx", "Loading and error UI", "route UI"],
+      ["app/opengraph-image.tsx", "Metadata files", "metadata file"],
+      ["app/page.tsx", "Page routes", "page route"],
+      ["components/button.tsx", "Components", null],
+      ["hooks/use-cart.ts", "Hooks", null],
+      ["instrumentation.ts", "Instrumentation", "instrumentation"],
+      ["lib/actions.ts", "Server actions", null],
+      ["lib/utils.ts", "Utilities", null],
+      ["next.config.ts", "Configuration", "config file"],
+      ["proxy.ts", "Proxy", "middleware"],
     ])
     expect(
       result.taxonomy
@@ -67,8 +67,8 @@ describe("the app folder (FR-010, FR-014, AC-01, AC-08)", () => {
       "src/middleware.ts": "",
     })
     expect(roles(result)).toEqual([
-      ["src/app/page.tsx", "Page routes", true],
-      ["src/middleware.ts", "Proxy", true],
+      ["src/app/page.tsx", "Page routes", "page route"],
+      ["src/middleware.ts", "Proxy", "middleware"],
     ])
   })
 
@@ -79,8 +79,8 @@ describe("the app folder (FR-010, FR-014, AC-01, AC-08)", () => {
       "src/app/page.tsx": "",
     })
     expect(roles(result)).toEqual([
-      ["app/page.tsx", "Page routes", true],
-      ["src/app/page.tsx", "Unidentified", false],
+      ["app/page.tsx", "Page routes", "page route"],
+      ["src/app/page.tsx", "Unidentified", null],
     ])
   })
 })
@@ -96,11 +96,11 @@ describe("the pages folder (FR-010, FR-018, AC-12)", () => {
       "pages/api/hello.ts": "export default function handler() {}",
     })
     expect(roles(result)).toEqual([
-      ["pages/404.tsx", "Loading and error UI", true],
-      ["pages/_app.tsx", "Layouts", true],
-      ["pages/api/hello.ts", "API endpoints", true],
-      ["pages/blog/[slug].tsx", "Page routes", true],
-      ["pages/index.tsx", "Page routes", true],
+      ["pages/404.tsx", "Loading and error UI", "route UI"],
+      ["pages/_app.tsx", "Layouts", "layout"],
+      ["pages/api/hello.ts", "API endpoints", "route handler"],
+      ["pages/blog/[slug].tsx", "Page routes", "page route"],
+      ["pages/index.tsx", "Page routes", "page route"],
     ])
     expect(result.routes).toEqual([])
     // The endpoint is left out, so the routes weren't all recovered (spec 005).

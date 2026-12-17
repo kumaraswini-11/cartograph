@@ -17,7 +17,9 @@ const STATES: Record<
 }
 
 /** The badge a run takes: its state, or stale over any unfinished one. */
-function stateOf(run: RunSummary | null): keyof typeof STATES {
+function stateOf(
+  run: Pick<RunSummary, "state" | "stale"> | null
+): keyof typeof STATES {
   if (run === null) return "none"
   return run.stale ? "stale" : run.state
 }
@@ -27,7 +29,11 @@ function stateOf(run: RunSummary | null): keyof typeof STATES {
  * FR-013): its state in words, so a colour never carries it alone (WCAG
  * 2.2, 1.4.1), and a run that has stopped without failing marked stale.
  */
-export function RunBadge({ run }: { run: RunSummary | null }) {
+export function RunBadge({
+  run,
+}: {
+  run: Pick<RunSummary, "state" | "stale"> | null
+}) {
   const state = STATES[stateOf(run)]
   return (
     <Badge variant={state.variant}>

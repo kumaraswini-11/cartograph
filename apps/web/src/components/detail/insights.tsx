@@ -1,6 +1,11 @@
 import { Fragment, useId, useMemo } from "react"
 import { ChevronDownIcon } from "lucide-react"
-import { SUMMARY_LIST_LENGTH, insights, sentenceOf } from "@workspace/graph"
+import {
+  KIND_SENTENCES,
+  SUMMARY_LIST_LENGTH,
+  insights,
+  sentenceOf,
+} from "@workspace/graph"
 import type { Insight } from "@workspace/graph"
 import { Button } from "@workspace/ui/components/shadcn-ui/button"
 import {
@@ -79,7 +84,7 @@ export function Insights() {
   )
 }
 
-/** One kind's insights: the first SUMMARY_LIST_LENGTH, then "Show all". */
+/** One kind's insights: what the kind means, then the first SUMMARY_LIST_LENGTH, then "Show all". */
 function KindList({
   heading,
   list,
@@ -89,11 +94,18 @@ function KindList({
 }) {
   const headingId = useId()
   const { shown, toggle } = useShowAll(list, SUMMARY_LIST_LENGTH)
+  const kind = list[0]?.kind
   return (
     <>
       <SidebarGroupLabel id={headingId} render={<h4 />}>
         {heading}
       </SidebarGroupLabel>
+      {/* What the kind means, in the glossary's words (spec 013, FR-021). */}
+      {kind !== undefined && (
+        <p className="px-2 pb-2 text-xs text-muted-foreground">
+          {KIND_SENTENCES[kind]}
+        </p>
+      )}
       <ul
         aria-labelledby={headingId}
         className="flex flex-col gap-2 px-2 text-sm"

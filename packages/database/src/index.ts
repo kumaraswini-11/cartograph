@@ -1,4 +1,5 @@
 export {
+  DASHBOARD_LIMIT,
   RUN_STATES,
   STAGES,
   listAnalyses,

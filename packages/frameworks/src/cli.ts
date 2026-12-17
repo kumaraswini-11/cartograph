@@ -35,7 +35,7 @@ function main(): number {
       (t) => `  ${t.role.padEnd(22)} ${String(t.files).padStart(5)}  ${t.tier}`
     ),
     "",
-    `Entry points: ${result.files.filter((f) => f.entryPoint).length}`,
+    `Entry points: ${result.files.filter((f) => f.reachedBy !== null).length}`,
     `Routes: ${result.routes.length}`,
     ...result.routes.map(
       (r) => `  ${r.method.padEnd(7)} ${r.path}  ${r.file}:${r.line}`

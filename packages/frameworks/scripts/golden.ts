@@ -152,7 +152,7 @@ function countsOf(result: Detection): Counts {
     ...Object.fromEntries(
       result.taxonomy.filter((t) => t.files > 0).map((t) => [t.role, t.files])
     ),
-    "entry points": result.files.filter((f) => f.entryPoint).length,
+    "entry points": result.files.filter((f) => f.reachedBy !== null).length,
     routes: result.routes.length,
   }
 }

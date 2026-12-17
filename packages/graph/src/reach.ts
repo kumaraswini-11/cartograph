@@ -1,6 +1,7 @@
 import { compareText } from "@workspace/parser/paths"
 
 import type { MapEdge } from "./input.ts"
+import type { ImportKind } from "@workspace/parser"
 
 /**
  * Which way a walk follows the edges: to a file's dependents, for its blast
@@ -70,4 +71,32 @@ export function walk(
     frontier = level
   }
   return levels
+}
+
+/** The kinds a row marks, in their fixed order: a plain static import reads as nothing (spec 013, FR-023). */
+const MARKED_KINDS: Array<ImportKind> = ["re-export", "dynamic", "require"]
+
+/**
+ * The marks behind every edge, keyed `from\0to` — the pane's path → path →
+ * marks (spec 013, FR-023): the edge's kinds beyond a plain static import,
+ * in their fixed order, then `type` when every import behind it is
+ * type-only. A plain static edge marks nothing: it has no entry.
+ */
+export function kindIndex(
+  edges: ReadonlyArray<MapEdge>
+): ReadonlyMap<string, Array<string>> {
+  const index = new Map<string, Array<string>>()
+  for (const edge of edges) {
+    const marks = [
+      ...MARKED_KINDS.filter((kind) => edge.kinds.includes(kind)),
+      ...(edge.typeOnly ? ["type"] : []),
+    ]
+    if (marks.length > 0) index.set(kindKey(edge.from, edge.to), marks)
+  }
+  return index
+}
+
+/** The key an edge's marks sit behind, so no reader writes the format out itself. */
+export function kindKey(from: string, to: string): string {
+  return `${from}\0${to}`
 }
