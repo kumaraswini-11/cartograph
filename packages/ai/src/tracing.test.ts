@@ -22,6 +22,31 @@ describe("tracing (spec 009, FR-011 to FR-013)", () => {
     }
   })
 
+  it("says why it's off, for the interface's provenance (spec 013, FR-026)", () => {
+    expect(createTracing({}).state).toEqual({
+      on: false,
+      reason: "tracing is turned off",
+    })
+    expect(createTracing({ tracing: "true" }).state).toEqual({
+      on: false,
+      reason: "no LangSmith API key is set",
+    })
+  })
+
+  it("says where runs land when it's on", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({})))
+    )
+    expect(
+      createTracing({ tracing: "true", apiKey: "lsv2_sk_abc", project: "p" })
+        .state
+    ).toEqual({ on: true, project: "p" })
+    expect(
+      createTracing({ tracing: "true", apiKey: "lsv2_sk_abc" }).state
+    ).toEqual({ on: true, project: "default" })
+  })
+
   it("registers LangSmith once, and records runs in the account's region", async () => {
     const sent: Array<string> = []
     vi.stubGlobal(

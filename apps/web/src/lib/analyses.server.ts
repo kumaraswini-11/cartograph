@@ -25,8 +25,18 @@ export type Submitted =
 /** What a re-run gives: nothing, or when a run can start (`012` FR-006). */
 export type Rerun = { runsResumeAt: string } | null
 
-/** An analysis's page: the analysis, and its map once a run has stored one. */
-export type AnalysisPage = { analysis: AnalysisDetail; map: MapInput | null }
+/**
+ * An analysis's page: the analysis, and its map once a run has stored one
+ * under the current contracts. `olderVersion` marks a result stored under
+ * contracts older than the current ones (spec 013, FR-029): the page says
+ * so and offers the re-run instead of failing or showing less than it
+ * claims.
+ */
+export type AnalysisPage = {
+  analysis: AnalysisDetail
+  map: MapInput | null
+  olderVersion: boolean
+}
 
 /** The signed-in person and the organization they act for. */
 export type Member = { userId: string; organizationId: string }
@@ -173,12 +183,17 @@ export async function latestRunOf(
  * An analysis and its stored map, read with the member's token, so another
  * organization's analysis is simply not there (spec 007, C-02). The stored
  * results are read back through the parser's and detection's own schemas,
- * then turned into the map's input (plan D-12).
+ * then turned into the map's input (plan D-12) — unless they were written
+ * under older contracts, which the page says instead (spec 013, FR-029).
  */
 export async function analysisPage(
   analysisId: string
 ): Promise<AnalysisPage | null> {
   const read = await readStoredAnalysis(await requestStorage(), analysisId)
   if (read === null) return null
-  return { analysis: read.analysis, map: read.result?.input ?? null }
+  return {
+    analysis: read.analysis,
+    map: read.result.state === "current" ? read.result.input : null,
+    olderVersion: read.result.state === "older-version",
+  }
 }

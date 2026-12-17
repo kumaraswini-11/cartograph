@@ -17,7 +17,7 @@ import type { Fact } from "@/components/detail/fact-list"
 import { FileList } from "@/components/detail/file-list"
 import type { FileRow } from "@/components/detail/file-list"
 import { Insights } from "@/components/detail/insights"
-import { RoutesTable } from "@/components/detail/routes-table"
+import { useCentre } from "@/components/map/centre"
 import { useMapData } from "@/components/map/map-data"
 
 /** The summary's first heading, where the focus goes when a selection is cleared. */
@@ -26,17 +26,27 @@ export const SUMMARY_HEADING = "summary-heading"
 /**
  * The routes fact, read as the routes section reads (spec 005 plan D-06): with
  * no adapter no route could be found, so none, not 0 (004 edge cases); with
- * none recovered from a framework that can't recover them, not 0 either.
+ * none recovered from a framework that can't recover them, not 0 either. A
+ * count is a button: choosing it shows the routes in the centre column
+ * (spec 013, FR-018).
  */
-function routeCount({
-  frameworks,
-  routes,
-  routesNotRecovered,
-}: MapInput): string | number {
+function routesValue(
+  { frameworks, routes, routesNotRecovered }: MapInput,
+  showRoutes: (view: "map" | "routes") => void
+): React.ReactNode {
   if (frameworks.length === 0) return "None found"
   if (routes.length === 0 && routesNotRecovered.length > 0)
     return "Not recovered"
-  return routes.length
+  if (routes.length === 0) return 0
+  return (
+    <button
+      type="button"
+      onClick={() => showRoutes("routes")}
+      className="cursor-pointer rounded-sm underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {routes.length}
+    </button>
+  )
 }
 
 /**
@@ -47,6 +57,7 @@ function routeCount({
  */
 export function Summary() {
   const { input } = useMapData()
+  const centre = useCentre()
   const unidentified =
     input.taxonomy.find((t) => t.tier === "unidentified")?.files ?? 0
   const depended = useMemo(
@@ -61,7 +72,7 @@ export function Summary() {
     () =>
       startingPoints(input.files).map((f): FileRow => ({
         path: f.path,
-        mark: f.entryPoint ? "entry point" : undefined,
+        mark: f.reachedBy !== null ? "entry point" : undefined,
       })),
     [input.files]
   )
@@ -69,7 +80,7 @@ export function Summary() {
     { term: "Files", value: input.files.length },
     { term: "Imports", value: input.imports.seen },
     { term: "Resolved", value: input.imports.resolved },
-    { term: "Routes", value: routeCount(input) },
+    { term: "Routes", value: routesValue(input, centre.show) },
     { term: "Unidentified files", value: unidentified },
   ]
 
@@ -109,7 +120,6 @@ export function Summary() {
         limit={SUMMARY_LIST_LENGTH}
         empty="Every file is imported by another."
       />
-      <RoutesTable />
       {/* Last, and closed: never the first thing shown (spec 005, C-04). */}
       <Insights />
     </>

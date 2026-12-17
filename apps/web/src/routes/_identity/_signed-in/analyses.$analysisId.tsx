@@ -20,7 +20,8 @@ import { pageTitle } from "@/lib/site"
  * An analysis (spec 008): its stored map once a run is done, with the
  * coverage banner of 003 where it applies (FR-014), or its latest run's
  * stages and sentence until then (FR-010), as storage pushes each change
- * (FR-011), or why it failed (FR-007). It's
+ * (FR-011), or why it failed (FR-007) — or, stored under older contracts,
+ * that it was, with the re-run offered (spec 013, FR-029). It's
  * read from storage on every visit, with the member's token, so another
  * organization's analysis is not found (spec 007, C-02).
  */
@@ -51,7 +52,7 @@ const isRunning = (run: RunDetail | null) =>
 
 function AnalysisRoute() {
   const { session } = Route.useRouteContext()
-  const { analysis, map } = Route.useLoaderData()
+  const { analysis, map, olderVersion } = Route.useLoaderData()
   const changes = useStages(
     analysisTopic(session.organization.id, analysis.id),
     // A first run arriving reads storage again for the whole run.
@@ -117,8 +118,21 @@ function AnalysisRoute() {
         <h1 className="font-mono text-lg font-medium break-all">
           {analysis.repository}
         </h1>
+        {/* Stored under older contracts (spec 013, FR-029): said honestly
+            with the re-run offered, rather than a map that would present
+            as checked-and-empty what was never checked. The stored result
+            stays old until a run finishes, so this holds while one runs. */}
+        {olderVersion && (
+          <p className="text-sm text-muted-foreground">
+            This analysis was stored by an older version of the parser, which
+            didn't read everything the current one does. Re-run it to map it
+            with the current one.
+          </p>
+        )}
         {run === null ? (
-          <p className="text-sm text-muted-foreground">Not run yet.</p>
+          !olderVersion && (
+            <p className="text-sm text-muted-foreground">Not run yet.</p>
+          )
         ) : (
           <RunProgress run={run} />
         )}

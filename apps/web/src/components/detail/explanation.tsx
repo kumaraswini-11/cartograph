@@ -14,6 +14,7 @@ import { Skeleton } from "@workspace/ui/components/shadcn-ui/skeleton"
 import { ExplanationText } from "@/components/detail/explanation-text"
 import { subjectKey, useExplanations } from "@/components/map/explanations"
 import { explain, staleness } from "@/lib/explanations.functions"
+import { provenanceLine } from "@/lib/explanations"
 import type {
   ExplainResult,
   ExplainSubject,
@@ -51,6 +52,14 @@ function staleNotice(
     return {
       title: "This file has changed",
       description: `It's different at the repository's latest commit, so this explanation may be out of date. ${rerun}`,
+    }
+  }
+  if (stale?.status === "deleted") {
+    // Gone is not changed: there's nothing to explain as it is now
+    // (spec 013, FR-027).
+    return {
+      title: "This file no longer exists",
+      description: `It's gone at the repository's latest commit, so this explanation is of what was. ${rerun}`,
     }
   }
   if (stale?.status === "moved") {
@@ -115,7 +124,9 @@ export function ExplanationTab({ subject }: { subject: ExplainSubject }) {
       })
     } catch {
       answer = {
-        traced: false,
+        // The server never answered, so nothing is known of its tracing;
+        // the failure notice is what matters, the provenance never shows.
+        tracing: { on: false, reason: "the request never completed" },
         status: "failed",
         message: "The explanation couldn't be written. Try again later.",
       }
@@ -163,9 +174,12 @@ export function ExplanationTab({ subject }: { subject: ExplainSubject }) {
           <Badge variant="outline">{result.explanation.inferredRole}</Badge>
         </p>
       )}
-      {result !== undefined && !result.traced && (
-        // FR-013: everything works untraced, and says so.
-        <p className="text-xs text-muted-foreground">Tracing is off.</p>
+      {result?.status === "explained" && (
+        // Last before the staleness notice: the explanation's provenance,
+        // muted (spec 013, FR-026).
+        <p className="text-xs text-muted-foreground">
+          {provenanceLine(result)}
+        </p>
       )}
       {stale !== null && (
         // Last, so arriving late it moves nothing above it; a status, not

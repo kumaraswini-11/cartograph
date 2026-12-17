@@ -14,10 +14,19 @@ export type TracingConfig = {
   project?: string
 }
 
+/**
+ * Whether runs are recorded, and where or why not, for the interface to
+ * say (spec 013, FR-026).
+ */
+export type TracingState =
+  { on: true; project: string } | { on: false; reason: string }
+
 /** What callers get, the same with tracing on or off. */
 export type Tracing = {
   /** Whether runs are being recorded, for the interface to say (FR-013). */
   enabled: boolean
+  /** Where they land, or why none is recorded (spec 013, FR-026). */
+  state: TracingState
   /**
    * `fn`, recorded as a run named `name` when tracing is on: everything it
    * does, model calls included, is nested inside it. With tracing off,
@@ -34,11 +43,12 @@ export type Tracing = {
   flush: () => Promise<void>
 }
 
-const OFF: Tracing = {
+const off = (reason: string): Tracing => ({
   enabled: false,
+  state: { on: false, reason },
   traced: (_name, fn) => fn,
   flush: () => Promise.resolve(),
-}
+})
 
 /**
  * Tracing for these settings (spec 009, FR-011 to FR-013, plan D-03). With
@@ -51,7 +61,8 @@ export function createTracing(
   config: TracingConfig,
   register: typeof registerTelemetry = registerTelemetry
 ): Tracing {
-  if (config.tracing !== "true" || !config.apiKey) return OFF
+  if (config.tracing !== "true") return off("tracing is turned off")
+  if (!config.apiKey) return off("no LangSmith API key is set")
   const client = new Client({ apiKey: config.apiKey, apiUrl: config.endpoint })
   register(
     LangSmithTelemetry({
@@ -62,6 +73,7 @@ export function createTracing(
   )
   return {
     enabled: true,
+    state: { on: true, project: config.project ?? "default" },
     // `traceable` returns the same function, recorded; its declared type is
     // a conditional one TypeScript can't resolve for a generic `fn`.
     traced: <TArgs extends Array<unknown>, TResult>(

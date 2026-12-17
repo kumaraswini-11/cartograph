@@ -10,6 +10,7 @@ import { SidebarProvider } from "@workspace/ui/components/shadcn-ui/sidebar"
 
 import { Question, Reply } from "./chat-panel"
 import { MapDataProvider } from "@/components/map/map-data"
+import { CentreProvider } from "@/components/map/centre"
 import { HoverProvider } from "@/components/map/map-hover"
 import { MapStateProvider } from "@/components/map/map-state"
 
@@ -20,7 +21,8 @@ const file = (path: string): MapFile => ({
   fanIn: 1,
   fanOut: 1,
   role: "Utilities",
-  entryPoint: false,
+  reachedBy: null,
+  exports: [],
 })
 
 const map: MapInput = {
@@ -41,7 +43,9 @@ const render = (node: React.ReactNode) =>
     <MapDataProvider input={map}>
       <MapStateProvider>
         <HoverProvider>
-          <SidebarProvider>{node}</SidebarProvider>
+          <CentreProvider>
+            <SidebarProvider>{node}</SidebarProvider>
+          </CentreProvider>
         </HoverProvider>
       </MapStateProvider>
     </MapDataProvider>
@@ -129,7 +133,7 @@ describe("a reply in the Chat tab (spec 010)", () => {
     expect(html).toContain("Dependencies")
     expect(html).toContain("Dependents")
     expect(html).toContain("No file imports it.")
-    expect(html).toContain("Entry point")
+    expect(html).toContain("Reached by")
     expect(html).not.toMatch(/>Imports<|>Imported by</)
   })
 

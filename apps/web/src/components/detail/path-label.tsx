@@ -9,7 +9,16 @@ import { Badge } from "@workspace/ui/components/shadcn-ui/badge"
  * 13rem shows the name alone, so the button needs `@container`; the whole
  * path shows on hover (`title`) and the button's name is `pathLabelText`.
  */
-export function PathLabel({ path, mark }: { path: string; mark?: string }) {
+export function PathLabel({
+  path,
+  mark,
+  kinds,
+}: {
+  path: string
+  mark?: string
+  /** How the row's edge runs, muted after the path (spec 013, FR-023). */
+  kinds?: string
+}) {
   const folder = folderOf(path)
   return (
     <>
@@ -17,6 +26,11 @@ export function PathLabel({ path, mark }: { path: string; mark?: string }) {
       {folder !== "" && (
         <span className="hidden min-w-0 truncate text-muted-foreground [direction:rtl] @min-[13rem]:inline">
           <bdi dir="ltr">{folder}</bdi>
+        </span>
+      )}
+      {kinds !== undefined && (
+        <span className="hidden shrink-0 font-sans text-muted-foreground @min-[13rem]:inline">
+          {kinds}
         </span>
       )}
       {mark !== undefined && (
@@ -32,5 +46,9 @@ export function PathLabel({ path, mark }: { path: string; mark?: string }) {
 }
 
 /** A path label's accessible name: all of it, in the order shown. */
-export const pathLabelText = (path: string, mark?: string): string =>
-  [fileName(path), folderOf(path), mark].filter(Boolean).join(" ")
+export const pathLabelText = (
+  path: string,
+  mark?: string,
+  kinds?: string
+): string =>
+  [fileName(path), folderOf(path), kinds, mark].filter(Boolean).join(" ")

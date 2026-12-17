@@ -8,15 +8,21 @@ import {
   readExplanation,
   readResult,
 } from "@workspace/database"
-import { detectFrameworks } from "@workspace/frameworks"
+import {
+  detectFrameworks,
+  DETECTION_SCHEMA_VERSION,
+} from "@workspace/frameworks"
 import { GitHubError, defaultBranchHead, fileAtCommit } from "@workspace/github"
-import { isTooLarge, parseRepository } from "@workspace/parser"
+import { isTooLarge, parseRepository, SCHEMA_VERSION } from "@workspace/parser"
 import { makeRepository } from "@workspace/parser/testing"
 
 import type * as Ai from "@workspace/ai"
 import type * as GitHub from "@workspace/github"
 
+import { MODEL } from "@workspace/ai"
+
 import { explainSelection, stalenessOf } from "./explanations.server"
+import { provenanceLine } from "./explanations"
 import { MODEL_CALL_LIMIT } from "./limits"
 
 vi.mock("@tanstack/react-start/server-only", () => ({}))
@@ -71,6 +77,8 @@ const stored = {
   commit: "c".repeat(40),
   parsed,
   detection: detectFrameworks(repository.directory, parsed),
+  parserVersion: SCHEMA_VERSION,
+  detectionVersion: DETECTION_SCHEMA_VERSION,
   storedAt: "t",
 }
 afterAll(() => repository.remove())
@@ -122,7 +130,10 @@ describe("explaining a selection (spec 009, plan Approach)", () => {
     expect(result).toMatchObject({
       status: "explained",
       cached: false,
-      traced: false,
+      // Nothing is hardcoded in the browser: the model is the server's
+      // constant, the tracing state the server's own (spec 013, FR-026).
+      tracing: { on: false, reason: "tracing is turned off" },
+      model: MODEL,
       // No convention identified it, as `002` really says so (FR-009).
       explanation: { inferredRole: "service" },
     })
@@ -206,7 +217,7 @@ describe("the model call limit (spec 012, FR-007)", () => {
     atLimit("2026-10-18T09:30:00.000Z")
     const result = await explainSelection("a1", { kind: "box", path: "" })
     expect(result).toEqual({
-      traced: false,
+      tracing: { on: false, reason: "tracing is turned off" },
       status: "paused",
       resumesAt: "2026-10-19T09:30:00.000Z",
     })
@@ -253,12 +264,12 @@ describe("staleness (spec 009, FR-014, FR-015, plan D-10)", () => {
     expect(await stalenessOf("a1", app)).toEqual({ status: "changed" })
   })
 
-  it("says the file changed when it's gone", async () => {
+  it("says the file is gone when it's gone, distinct from changed (spec 013, FR-027)", async () => {
     headAt(moved)
     vi.mocked(fileAtCommit).mockRejectedValue(
       new GitHubError({ kind: "not found", repository: "owner/demo" })
     )
-    expect(await stalenessOf("a1", app)).toEqual({ status: "changed" })
+    expect(await stalenessOf("a1", app)).toEqual({ status: "deleted" })
   })
 
   it("holds a box to the branch alone, reading none of its files", async () => {
@@ -278,5 +289,38 @@ describe("staleness (spec 009, FR-014, FR-015, plan D-10)", () => {
       })
     )
     expect(await stalenessOf("a1", app)).toEqual({ status: "unknown" })
+  })
+})
+
+describe("the provenance line (spec 013, FR-026)", () => {
+  it("names the model, says cached or new, and where it's traced", () => {
+    expect(
+      provenanceLine({
+        model: "gemini-x",
+        cached: false,
+        tracing: { on: true, project: "cartograph-dev" },
+      })
+    ).toBe("Written by gemini-x, new, traced in the cartograph-dev project.")
+    expect(
+      provenanceLine({
+        model: "gemini-x",
+        cached: true,
+        tracing: { on: true, project: "cartograph-dev" },
+      })
+    ).toBe(
+      "Written by gemini-x, read from the cache, traced in the cartograph-dev project."
+    )
+  })
+
+  it("says why a call isn't traced", () => {
+    expect(
+      provenanceLine({
+        model: "gemini-x",
+        cached: false,
+        tracing: { on: false, reason: "no LangSmith API key is set" },
+      })
+    ).toBe(
+      "Written by gemini-x, new, not traced — no LangSmith API key is set."
+    )
   })
 })

@@ -43,10 +43,16 @@ export const PaneScrollContext =
   createContext<React.RefObject<HTMLDivElement | null> | null>(null)
 
 /**
- * A file in a list, with an optional count at the row's end, or a short mark
- * after its path (such as "entry point").
+ * A file in a list, with an optional count at the row's end, a short mark
+ * after its path (such as "entry point"), or the kinds its edge runs by —
+ * a muted tail, quieter than a mark (spec 013, FR-023).
  */
-export type FileRow = { path: string; count?: number; mark?: string }
+export type FileRow = {
+  path: string
+  count?: number
+  mark?: string
+  kinds?: string
+}
 
 /**
  * The detail pane's one list of files (spec 004, plan D-05), used by the
@@ -142,7 +148,7 @@ function Row({
     <SidebarMenuItem {...props}>
       <SidebarMenuButton
         title={row.path}
-        aria-label={pathLabelText(row.path, row.mark)}
+        aria-label={pathLabelText(row.path, row.mark, row.kinds)}
         {...button}
         // The count sits over the button's end: room is kept for it.
         className={cn(
@@ -151,7 +157,7 @@ function Row({
           row.count !== undefined && "pe-10"
         )}
       >
-        <PathLabel path={row.path} mark={row.mark} />
+        <PathLabel path={row.path} mark={row.mark} kinds={row.kinds} />
       </SidebarMenuButton>
       {row.count !== undefined && (
         <SidebarMenuBadge className="tabular-nums">

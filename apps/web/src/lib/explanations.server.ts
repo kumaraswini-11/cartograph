@@ -67,14 +67,15 @@ async function explainFor(
   const env = getServerEnv()
   const traces = serverTracing()
   const failed = (message: string): ExplainResult => ({
-    traced: traces.enabled,
+    tracing: traces.state,
     status: "failed",
     message,
   })
   const storage = await requestStorage()
 
   const read = await readStoredAnalysis(storage, analysisId)
-  if (read?.result == null) return failed("This analysis has no map yet.")
+  if (read?.result.state !== "current")
+    return failed("This analysis has no map yet.")
   const { analysis, result } = read
   const facts = analysisFacts(analysis.repository, result)
 
@@ -137,7 +138,7 @@ async function explainFor(
   } catch (error) {
     if (error instanceof ModelCallsSpent) {
       return {
-        traced: traces.enabled,
+        tracing: traces.state,
         status: "paused",
         resumesAt: error.resumesAt,
       }
@@ -151,7 +152,11 @@ async function explainFor(
     // A serverless function can end as soon as it responds (plan D-03).
     await traces.flush()
   }
-  return { traced: traces.enabled, ...outcome }
+  // The model is the server's own constant, so the pane never hardcodes it
+  // (spec 013, FR-026).
+  return outcome.status === "explained"
+    ? { tracing: traces.state, ...outcome, model: MODEL }
+    : { tracing: traces.state, ...outcome }
 }
 
 /**
@@ -166,7 +171,7 @@ export async function stalenessOf(
   subject: ExplainSubject
 ): Promise<Staleness> {
   const read = await readStoredAnalysis(await requestStorage(), analysisId)
-  if (read?.result == null) return { status: "unknown" }
+  if (read?.result.state !== "current") return { status: "unknown" }
   const { analysis, result } = read
 
   let head: string
@@ -189,8 +194,9 @@ export async function stalenessOf(
     return { status: contentHash(bytes) === record.hash ? "moved" : "changed" }
   } catch (error) {
     if (error instanceof GitHubError) {
-      // Deleted, or grown past what's read: either way, not what was parsed.
-      if (error.failure.kind === "not found") return { status: "changed" }
+      // Gone is not changed: the file no longer exists to explain as it is
+      // now (spec 013, FR-027). Grown past what's read stays changed.
+      if (error.failure.kind === "not found") return { status: "deleted" }
       if (error.failure.kind === "too large") return { status: "changed" }
     }
     console.error(`${record.path} at ${head.slice(0, 7)} wasn't read:`, error)
