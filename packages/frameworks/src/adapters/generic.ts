@@ -10,7 +10,7 @@ export const genericAdapter: Adapter = {
   // No framework, so no routes to recover.
   describe: () => ({
     roles: new Map(),
-    entryPoints: new Set(),
+    entryPoints: new Map(),
     routes: [],
     routesRecovered: true,
   }),

@@ -17,8 +17,11 @@ export type PackageInput = {
 export type Description = {
   /** Each identified file's role; a file left out is Unidentified. */
   roles: ReadonlyMap<string, string>
-  /** The files its framework loads without an import (FR-006). */
-  entryPoints: ReadonlySet<string>
+  /**
+   * The files its framework loads without an import, each with the
+   * convention that reaches it (FR-006, spec 013 FR-025).
+   */
+  entryPoints: ReadonlyMap<string, string>
   routes: ReadonlyArray<Route>
   /**
    * Whether every route was recovered exactly, none to recover included;

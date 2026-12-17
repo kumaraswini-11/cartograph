@@ -45,7 +45,7 @@ export const reactAdapter: Adapter = {
   recognises: (declared) => declared.has("react"),
   describe(pkg) {
     const roles = new Map<string, string>()
-    const entryPoints = new Set<string>()
+    const entryPoints = new Map<string, string>()
     for (const path of pkg.files) {
       const local = localPath(pkg, path)
       const stem = stemOf(local)
@@ -62,7 +62,9 @@ export const reactAdapter: Adapter = {
         (callsFrom(file, "createRoot", ["react-dom/client"]) ||
           callsFrom(file, "hydrateRoot", ["react-dom/client"]) ||
           callsFrom(file, "render", ["react-dom"]))
-      if (mounts) entryPoints.add(path)
+      // Mounting the tree is where the browser application starts (spec
+      // 013, FR-025).
+      if (mounts) entryPoints.set(path, "browser entry")
     }
     // A client router's routes are configuration, not syntax.
     return { roles, entryPoints, routes: [], routesRecovered: false }

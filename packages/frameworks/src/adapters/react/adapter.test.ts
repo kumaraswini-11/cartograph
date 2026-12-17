@@ -23,13 +23,13 @@ describe("React (FR-013, FR-014, FR-018)", () => {
       { path: "", framework: "React", routesRecovered: false },
     ])
     expect(roles(result)).toEqual([
-      ["src/components/button.tsx", "Components", false],
-      ["src/components/useToggle.ts", "Hooks", false],
-      ["src/lib/format.ts", "Utilities", false],
-      ["src/main.tsx", "Unidentified", true],
-      ["src/pages/home.tsx", "Pages", false],
-      ["src/state.tsx", "Contexts", false],
-      ["src/theme.tsx", "Contexts", false],
+      ["src/components/button.tsx", "Components", null],
+      ["src/components/useToggle.ts", "Hooks", null],
+      ["src/lib/format.ts", "Utilities", null],
+      ["src/main.tsx", "Unidentified", "browser entry"],
+      ["src/pages/home.tsx", "Pages", null],
+      ["src/state.tsx", "Contexts", null],
+      ["src/theme.tsx", "Contexts", null],
     ])
     expect(result.routes).toEqual([])
   })
@@ -60,8 +60,8 @@ describe("a repository of several frameworks (FR-001, FR-009, AC-11)", () => {
       { path: "apps/web", framework: "Next.js", routesRecovered: true },
     ])
     expect(roles(result)).toEqual([
-      ["apps/api/src/cats.controller.ts", "Controllers", false],
-      ["apps/web/app/page.tsx", "Page routes", true],
+      ["apps/api/src/cats.controller.ts", "Controllers", null],
+      ["apps/web/app/page.tsx", "Page routes", "page route"],
     ])
     expect(result.taxonomy.slice(0, 7).map((t) => t.role)).toEqual([
       "Page routes",

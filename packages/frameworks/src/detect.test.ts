@@ -44,8 +44,8 @@ describe("the generic adapter (FR-003, AC-04)", () => {
       "src/b.ts": 'import { a } from "./a"',
     })
     expect(roles(result)).toEqual([
-      ["src/a.ts", "Unidentified", false],
-      ["src/b.ts", "Unidentified", false],
+      ["src/a.ts", "Unidentified", null],
+      ["src/b.ts", "Unidentified", null],
     ])
     expect(result.routes).toEqual([])
     expect(result.taxonomy).toEqual([
@@ -77,19 +77,21 @@ describe("entry points every package has (FR-007, AC-14)", () => {
       "test/app.e2e-spec.ts": "",
       "src/__tests__/helpers.ts": "",
     })
-    expect(result.files.filter((f) => f.entryPoint).map((f) => f.path)).toEqual(
-      [
-        ".eslintrc.cjs",
-        "bin/tool.js",
-        "scripts/seed.ts",
-        "src/__tests__/helpers.ts",
-        "src/cli.mjs",
-        "src/index.test.ts",
-        "src/index.ts",
-        "test/app.e2e-spec.ts",
-        "vite.config.ts",
-      ]
-    )
+    expect(
+      result.files
+        .filter((f) => f.reachedBy !== null)
+        .map((f) => [f.path, f.reachedBy])
+    ).toEqual([
+      [".eslintrc.cjs", "config file"],
+      ["bin/tool.js", "package manifest"],
+      ["scripts/seed.ts", "script"],
+      ["src/__tests__/helpers.ts", "test file"],
+      ["src/cli.mjs", "package manifest"],
+      ["src/index.test.ts", "test file"],
+      ["src/index.ts", "package manifest"],
+      ["test/app.e2e-spec.ts", "test file"],
+      ["vite.config.ts", "config file"],
+    ])
   })
 
   it("maps a manifest's .js path to the .ts source beside it", () => {
@@ -97,7 +99,22 @@ describe("entry points every package has (FR-007, AC-14)", () => {
       "package.json": manifest([], { main: "lib/index.js" }),
       "lib/index.ts": "",
     })
-    expect(roles(result)).toEqual([["lib/index.ts", "Unidentified", true]])
+    expect(roles(result)).toEqual([
+      ["lib/index.ts", "Unidentified", "package manifest"],
+    ])
+  })
+
+  it("lets the package's own offering speak before a script that runs it", () => {
+    const result = detected({
+      "package.json": manifest([], {
+        bin: { tool: "bin/tool.js" },
+        scripts: { seed: "node bin/tool.js" },
+      }),
+      "bin/tool.js": "",
+    })
+    expect(roles(result)).toEqual([
+      ["bin/tool.js", "Unidentified", "package manifest"],
+    ])
   })
 })
 
@@ -116,8 +133,8 @@ describe("test files (FR-005)", () => {
       "tests/unit/models/user.model.test.js": "",
     })
     expect(roles(result)).toEqual([
-      ["src/models/user.model.js", "Models", false],
-      ["tests/unit/models/user.model.test.js", "Unidentified", true],
+      ["src/models/user.model.js", "Models", null],
+      ["tests/unit/models/user.model.test.js", "Unidentified", "test file"],
     ])
   })
 })

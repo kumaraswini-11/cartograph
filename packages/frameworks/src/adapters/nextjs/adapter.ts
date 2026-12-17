@@ -42,16 +42,21 @@ const PAGES_FILES: Record<string, string> = {
   "500": "Loading and error UI",
 }
 
-/** Roles of files Next.js loads without an import (FR-014). */
-const LOADED = new Set([
-  "Page routes",
-  "API endpoints",
-  "Layouts",
-  "Loading and error UI",
-  "Metadata files",
-  "Proxy",
-  "Instrumentation",
-])
+/**
+ * The files Next.js loads without an import (FR-014), by the convention
+ * that reaches each, in the framework's own words (spec 013, FR-025): what
+ * a member answers to "nothing imports this file — how does it ever run".
+ * A role absent from the map is imported like any other file.
+ */
+const REACHED_BY: Readonly<Record<string, string>> = {
+  "Page routes": "page route",
+  "API endpoints": "route handler",
+  Layouts: "layout",
+  "Loading and error UI": "route UI",
+  "Metadata files": "metadata file",
+  Proxy: "middleware",
+  Instrumentation: "instrumentation",
+}
 
 const METHODS: ReadonlySet<string> = new Set(HTTP_METHODS)
 const UTILITY_FOLDERS = new Set(["lib", "utils", "util", "helpers"])
@@ -186,7 +191,7 @@ export const nextjsAdapter: Adapter = {
   describe(pkg) {
     const folders = layout(pkg.files.map((f) => localPath(pkg, f)))
     const roles = new Map<string, string>()
-    const entryPoints = new Set<string>()
+    const entryPoints = new Map<string, string>()
     const routes: Array<Route> = []
     const prefix = basePath(pkg)
     let routesRecovered = true
@@ -201,9 +206,10 @@ export const nextjsAdapter: Adapter = {
         habitRole(local)
       if (!role) continue
       roles.set(path, role)
-      if (LOADED.has(role) || /^next\.config\./.test(fileName(local))) {
-        entryPoints.add(path)
-      }
+      const reachedBy =
+        REACHED_BY[role] ??
+        (/^next\.config\./.test(fileName(local)) ? "config file" : undefined)
+      if (reachedBy !== undefined) entryPoints.set(path, reachedBy)
 
       if (role !== "API endpoints") continue
       // An endpoint that gives no route leaves one out: a `pages/api`

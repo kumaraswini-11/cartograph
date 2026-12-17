@@ -9,7 +9,7 @@ import {
 } from "@workspace/parser/paths"
 
 import type { PackageInput } from "./adapter.ts"
-import { namedFiles } from "./manifest.ts"
+import { manifestEntries, scriptFiles } from "./manifest.ts"
 import { localPath } from "./packages.ts"
 
 const TOOL_CONFIG = new RegExp(`\\.config${SOURCE_EXTENSION_PATTERN}$`)
@@ -48,27 +48,38 @@ function candidates(path: string): Array<string> {
 
 /**
  * The entry points every package has, whatever its framework (spec 002,
- * FR-007): files its manifest names or runs, configuration files and tests.
+ * FR-007), each with the convention that reaches it (spec 013, FR-025):
+ * files its manifest names or runs, configuration files and tests. Where
+ * more than one reaches a file, the package's own offering speaks first,
+ * then what the file is, and a script last — it names whatever it runs.
  */
-export function commonEntryPoints(pkg: PackageInput): Set<string> {
+export function commonEntryPoints(pkg: PackageInput): Map<string, string> {
   const files = new Set(pkg.files)
-  const entryPoints = new Set<string>()
-  for (const named of namedFiles(pkg.manifest)) {
+  const entryPoints = new Map<string, string>()
+  const mark = (path: string, reachedBy: string) => {
+    if (!entryPoints.has(path)) entryPoints.set(path, reachedBy)
+  }
+  const markNamed = (named: string, reachedBy: string) => {
     const local = posix.normalize(named.replace(/^\.\//, ""))
-    if (local.startsWith("..")) continue
+    if (local.startsWith("..")) return
     for (const candidate of candidates(local)) {
       const path = pkg.path === "" ? candidate : `${pkg.path}/${candidate}`
       if (files.has(path)) {
-        entryPoints.add(path)
+        mark(path, reachedBy)
         break
       }
     }
   }
+  for (const named of manifestEntries(pkg.manifest)) {
+    markNamed(named, "package manifest")
+  }
   for (const file of pkg.files) {
     const local = localPath(pkg, file)
-    if (isToolConfig(fileName(local)) || isTestFile(local)) {
-      entryPoints.add(file)
-    }
+    if (isToolConfig(fileName(local))) mark(file, "config file")
+    else if (isTestFile(local)) mark(file, "test file")
+  }
+  for (const named of scriptFiles(pkg.manifest)) {
+    markNamed(named, "script")
   }
   return entryPoints
 }

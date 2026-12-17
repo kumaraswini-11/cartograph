@@ -50,16 +50,16 @@ describe("roles (FR-011)", () => {
       { path: "", framework: "NestJS", routesRecovered: true },
     ])
     expect(roles(result)).toEqual([
-      ["src/app.module.ts", "Modules", false],
-      ["src/auth/jwt.guard.ts", "Guards", false],
-      ["src/mail/mailer.ts", "Services", false],
-      ["src/main.ts", "Unidentified", true],
-      ["src/own.ts", "Unidentified", false],
-      ["src/user.ts", "Entities", false],
-      ["src/users/dto/create-user.dto.ts", "DTOs", false],
-      ["src/users/users.controller.spec.ts", "Unidentified", true],
-      ["src/users/users.controller.ts", "Controllers", false],
-      ["src/users/users.service.ts", "Services", false],
+      ["src/app.module.ts", "Modules", null],
+      ["src/auth/jwt.guard.ts", "Guards", null],
+      ["src/mail/mailer.ts", "Services", null],
+      ["src/main.ts", "Unidentified", "server entry"],
+      ["src/own.ts", "Unidentified", null],
+      ["src/user.ts", "Entities", null],
+      ["src/users/dto/create-user.dto.ts", "DTOs", null],
+      ["src/users/users.controller.spec.ts", "Unidentified", "test file"],
+      ["src/users/users.controller.ts", "Controllers", null],
+      ["src/users/users.service.ts", "Services", null],
     ])
   })
 })
