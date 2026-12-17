@@ -1,20 +1,20 @@
 import { MoonIcon, SunIcon } from "lucide-react"
 import { Button } from "@workspace/ui/components/shadcn-ui/button"
 
-import { useTheme } from "@/components/theme/theme-provider"
+import { effectiveTheme, writeTheme } from "@/lib/theme"
 
 /**
- * One click flips between light and dark. Which icon shows is decided by the
- * `dark` class on <html> in CSS, not by React state, so the server render and
- * the first client render always match.
+ * One click flips between light and dark. Which icon shows is decided by
+ * the palette in effect in CSS, not by React state, so the server render
+ * and the first client render always match — and the flip writes the
+ * cookie the server reads, so the choice reaches the first byte of every
+ * page after (spec 013, FR-035).
  */
 export function ThemeToggle() {
-  const { setTheme } = useTheme()
-
-  // Read the theme actually on screen, which also resolves "system".
+  // The flip is of the palette on screen, which also resolves the system
+  // case: it becomes the explicit opposite, since a click is a choice.
   const toggleTheme = () => {
-    const isDark = document.documentElement.classList.contains("dark")
-    setTheme(isDark ? "light" : "dark")
+    writeTheme(effectiveTheme() === "dark" ? "light" : "dark")
   }
 
   return (

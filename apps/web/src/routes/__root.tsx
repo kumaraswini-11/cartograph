@@ -11,12 +11,16 @@ import { SpeedInsights } from "@vercel/speed-insights/react"
 
 import { Toaster } from "@workspace/ui/components/shadcn-ui/toast"
 
-import { ThemeProvider } from "@/components/theme/theme-provider"
+import { getThemeChoice } from "@/lib/theme.functions"
 import { siteMeta } from "@/lib/site"
 import { startErrorReports } from "@/lib/telemetry.browser"
 import appCss from "@/styles.css?url"
 
 export const Route = createRootRoute({
+  // The palette choice, read from the cookie on the server, so the document
+  // carries it in the first byte: no script, no flash of the other palette,
+  // whether or not scripts run at all (spec 013, FR-035).
+  loader: () => getThemeChoice(),
   head: () => ({
     meta: [
       {
@@ -46,6 +50,7 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const theme = Route.useLoaderData()
   // Error reports start in the browser, once (spec 012, FR-001).
   useEffect(() => startErrorReports(), [])
   // The page's route, not its address, so every analysis's map is one page
@@ -55,17 +60,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   })
 
   return (
-    // The theme script sets the class on <html> before React hydrates, so the
-    // attribute differs from the server render on purpose.
-    <html lang="en" suppressHydrationWarning>
+    // data-theme is the server's read of the choice, absent while there
+    // isn't one: the system case, resolved by the browser's color-scheme.
+    // After the toggle writes it imperatively the loader's value is stale,
+    // which is safe exactly because React only writes an attribute when its
+    // prop changes — and the next read of the cookie is the truth again.
+    <html lang="en" data-theme={theme ?? undefined}>
       <head>
         <HeadContent />
       </head>
       <body>
-        <ThemeProvider defaultTheme="system" storageKey="theme">
-          {/* Identity is provided only where it's used: routes/_identity.tsx. */}
-          {children}
-        </ThemeProvider>
+        {/* Identity is provided only where it's used: routes/_identity.tsx. */}
+        {children}
         {/* One toast region for the whole app: call toast.add() from
             @workspace/ui/components/shadcn-ui/toast anywhere to show a toast. */}
         <Toaster />

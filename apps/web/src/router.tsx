@@ -21,8 +21,8 @@ export function getRouter() {
     defaultPendingComponent: RoutePending,
     // This response's nonce, from the security headers' middleware
     // (src/start.ts), on every inline script the router writes: its
-    // hydration data, the head's and body's scripts, and ScriptOnce's
-    // (spec 012, FR-005). In the browser there's none to read, and none is
+    // hydration data and the head's and body's scripts (spec 012, FR-005).
+    // In the browser there's none to read, and none is
     // needed: what the page loads later comes from the policy's sources.
     ssr: { nonce: getGlobalStartContext()?.nonce },
   })

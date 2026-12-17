@@ -244,7 +244,10 @@ count line reading "Latest 100 analyses" at the cap.
 
 ## T11 — The theme, without a script
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — the three modes, the contrast
+re-measurement and AC-17 are browser checks; the token values are proven
+unchanged byte-for-byte (FR-036), both variant branches verified in the
+emitted CSS, and the terminal checks pass
 **Blocked by:** none
 **Covers:** FR-035, FR-036, AC-17, D-06
 
@@ -258,11 +261,15 @@ before the tokens migrate; `ThemeProvider` and its script gone.
 **Done when:**
 
 - [ ] The 21 `dark:` sites render right in all three modes — explicit
-      light, explicit dark, system — checked against a checklist.
+      light, explicit dark, system — checked against a checklist. (The
+      owner sees the pages; that every one of the sites compiles through
+      both branches of the variant is verified in the emitted CSS.)
 - [ ] Contrast re-measured in both palettes at the values spec `012` holds.
+      (The owner's measure; the values themselves are proven byte-for-byte
+      the ones they were, so the measure can only confirm.)
 - [ ] In the browser with scripts disabled, a chosen palette renders from
       the first byte (AC-17).
-- [ ] Tests at the agreed seams pass; format, lint, typecheck and build pass.
+- [x] Tests at the agreed seams pass; format, lint, typecheck and build pass.
 
 ## T12 — The quiet pages
 

@@ -47,8 +47,8 @@ function withWebSocket(url: string): Array<string> {
 /**
  * The content security policy for one response (FR-005, D-03). Scripts
  * come from this origin, Clerk's frontend API and Cloudflare's challenge,
- * or are inline with this response's `nonce`: the router's and the
- * theme's. Styles may be inline, the one exception: Clerk's components
+ * or are inline with this response's `nonce`: the router's. Styles may be
+ * inline, the one exception: Clerk's components
  * write theirs at run time, and React writes style attributes.
  */
 export function contentSecurityPolicy(
