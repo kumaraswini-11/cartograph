@@ -34,6 +34,20 @@ interface` / `export type` → the declared names.
   resolving the target, and the contract doesn't guess. (Coverage already
   tracks the edge; the names stay unknown honestly.)
 
+And the CommonJS forms, which the first draft of this list missed and the
+express golden repo exposed (it read zero names, a checked-and-empty lie on
+one of the two pinned repositories — FR-024 says the names the file
+exports, and these are):
+
+- `exports.name = …`, `module.exports.name = …` and their `["name"]`
+  spellings → the name.
+- `Object.defineProperty(exports, "name", …)` → the name, except
+  `__esModule`, the compiler's own marker.
+- `module.exports = { a, b }` written plainly → the keys; with a spread or
+  a computed key, and for `module.exports =` anything else and `export =`,
+  → `default`: the whole module is one value, which is how its consumers
+  import it.
+
 `fileRecord` gains `exports: z.array(z.string())`, sorted, deduplicated.
 `SCHEMA_VERSION` steps `1 → 2`. Golden counts are re-pinned with export
 counts added (the `golden` command fails on drift, which is the pin).
@@ -57,6 +71,20 @@ made explicit at the one seam where entry points are decided
 `DETECTION_SCHEMA_VERSION` steps `2 → 3`. The taxonomy already carries
 zero-count roles (`detect.ts` writes `counts.get(entry.role) ?? 0`); the
 rail change is interface-only (FR-037).
+
+The `entryPoint` boolean dies in the same step, in the contract and on
+`MapFile` alike: every entry point is now reached by a named convention,
+so the boolean was `reachedBy !== null` stored twice — one fact, one place
+(the repository's own rule). Readers derive it where they need it. The
+convention names the adapters use: Next.js per its loaded roles (`"page
+route"`, `"route handler"`, `"layout"`, `"route UI"` for the loading and
+error files, `"metadata file"`, `"middleware"`, `"instrumentation"`,
+`"config file"`); the file a Nest or Express server starts from is its
+`"server entry"`, the file a React tree mounts from its `"browser entry"`;
+the common conventions give `"package manifest"`, `"config file"`, `"test
+file"` and `"script"`, in that precedence when more than one reaches a
+file — the package's own offering speaks first, a script last, since it
+names whatever it runs.
 
 ### `@workspace/graph` — windows, counts, fence
 
@@ -97,9 +125,20 @@ returns each edge end as the box and the file, and `MORE` and `rowFiles`
 die. The drawing — which knows the offsets — projects an end onto the box
 when it's closed, the file's row when it's in the window, and the overflow
 row standing for it when it isn't (FR-003). The projection is cheap set
-arithmetic inside the existing render memo, and only the scrolled panel's
-edges change, so a wheel tick never re-runs the worker and never re-lays
-the map out.
+arithmetic, and only the scrolled panel's edges change, so a wheel tick
+never re-runs the worker and never re-lays the map out. As built, the
+arithmetic is `projectEdges` in `@workspace/graph` — pure, so the rule
+that no edge vanishes is unit-tested rather than browser-only — and the
+render memo calls it with the windows it already computes.
+
+Refinement, found in the doing: an edge whose ends project to the _same_
+place isn't drawn — both inside one closed box (the rule since `003`), or
+both inside one overflow region of one panel. FR-003's rule is that a
+scrolled-away file's edges stay attached to what stands for it; an edge
+whose every end collapses onto the same overflow row would draw as a loop
+on that row, which says nothing the row's count doesn't already. The
+projection drops it as it has always dropped edges inside a closed box,
+and its doc comment says so.
 
 `BoxEdge.count` already exists; the drawing reads it for thickness (FR-010).
 `MapEdge` gains `kinds: Array<ImportKind>` — the parser's edges already
@@ -201,6 +240,15 @@ rows deliberately do _not_ use that channel: they select through the same
 `select` action but leave the centre alone, so scanning a table of routes
 against their files keeps the table open. One channel, one flag — the
 routes rows pass `stay: true`.
+
+Refinement, found in the doing: the chat's routes lookup embedded the pane's
+table, which this move deletes. The chat keeps its own compact rows (method,
+path, the file muted, the row choosing the file) — as its other lookups
+already render compactly — since a full-width table doesn't belong inside a
+chat line, and the routes themselves read best in the centre column. Both
+panels use the registry `Tabs` with Base UI's `keepMounted`: the map panel
+stays mounted under the routes view, so nothing of it is rebuilt or lost
+(FR-013).
 
 ### The pane (FR-023..FR-025)
 

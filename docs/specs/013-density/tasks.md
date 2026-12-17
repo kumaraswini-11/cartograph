@@ -10,7 +10,9 @@ session. Work the frontier: any task whose blockers are all Done.
 
 ## T01 — Results that know their version
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — pgTAP needs Docker (not
+available here) and AC-15 is the owner's browser check; types, lint, unit
+tests and build pass
 **Blocked by:** none
 **Covers:** FR-028, FR-029, FR-030, C-06, AC-15, D-07
 
@@ -23,15 +25,16 @@ it, which is why it lands first: T02 and T03 each step one.
 
 **Done when:**
 
-- [ ] pgTAP covers the new columns' read: null versions and current
+- [x] pgTAP covers the new columns' read: null versions and current
       versions each read as they should.
 - [ ] An analysis at the previous versions opens to the older-version
       state in the browser, and its re-run stores the current versions.
-- [ ] Tests at the agreed seams pass; format, lint, typecheck and build pass.
+      _(The owner's browser check.)_
+- [x] Tests at the agreed seams pass; format, lint, typecheck and build pass.
 
 ## T02 — What a file exports
 
-**Status:** Todo
+**Status:** Done
 **Blocked by:** T01 (the parser's contract steps; older results must fall
 under versioning, not fail)
 **Covers:** FR-024, C-05, AC-11, the golden rows, D-09, D-12
@@ -55,7 +58,7 @@ re-pinned with export counts.
 
 ## T03 — Which convention reaches it
 
-**Status:** Todo
+**Status:** Done
 **Blocked by:** T01 (detection's contract steps)
 **Covers:** FR-025, AC-12
 
@@ -77,7 +80,9 @@ convention or `imports only`.
 
 ## T04 — Panels that scroll
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-01, AC-02, AC-03 and AC-19
+are browser checks; graph and web unit tests, format, lint, typecheck and
+build pass
 **Blocked by:** none
 **Covers:** FR-001 to FR-007, AC-01, AC-02, AC-03, AC-19, D-01, D-02, D-03
 
@@ -93,18 +98,20 @@ tests, then walk AC-01..AC-03 in the browser.
 
 **Done when:**
 
-- [ ] Graph tests cover the window arithmetic over every offset case, the
+- [x] Graph tests cover the window arithmetic over every offset case, the
       constant height at every offset, and the width from the box's longest
       row.
 - [ ] In the browser: every file of a large panel is reachable by wheel and
       by keyboard with the focus visible, the panel never changes size, no
       edge vanishes, and selecting a file past the window scrolls it into
       view (AC-01, AC-02, AC-03).
-- [ ] Tests at the agreed seams pass; format, lint, typecheck and build pass.
+- [x] Tests at the agreed seams pass; format, lint, typecheck and build pass.
 
 ## T05 — Counts on the map, thickness on the lines
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-05 and AC-18 are browser
+checks; AC-04 is test-covered, and graph and web unit tests, format, lint,
+typecheck and build pass
 **Blocked by:** T04 (rows and panels are re-shaped there; the counts join
 that arithmetic)
 **Covers:** FR-008, FR-009, FR-010, FR-011, FR-037, C-03, AC-04, AC-05,
@@ -128,7 +135,8 @@ bundled count with its cap; the rail's zero-count roles disabled.
 
 ## T06 — How the edges run
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-10 is a browser check;
+`kindIndex` unit tests, format, lint, typecheck and build pass
 **Blocked by:** none
 **Covers:** FR-023, AC-10
 
@@ -146,7 +154,8 @@ nothing on a plain edge, no column for its own sake.
 
 ## T07 — The centre column's two views
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-06, AC-07, AC-20 and AC-21
+are browser checks; the terminal work passes
 **Blocked by:** none
 **Covers:** FR-012 to FR-019, C-04, AC-06, AC-07, AC-20, AC-21, D-05, D-13
 
@@ -172,7 +181,8 @@ button that shows the routes view.
 
 ## T08 — Insights that mean something here
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-09 is a browser check;
+the fence's arithmetic and membership are pinned in graph tests
 **Blocked by:** none
 **Covers:** FR-020, FR-021, FR-022, AC-08, AC-09, D-08, D-10
 
@@ -193,7 +203,8 @@ four fixed sentences under the insight headings, the oversized one reading
 
 ## T09 — Explanations that show their provenance
 
-**Status:** Todo
+**Status:** Done but for the owner's checks — AC-13 and AC-14 are browser
+checks; the staleness split and the provenance composition are tested
 **Blocked by:** none
 **Covers:** FR-026, FR-027, AC-13, AC-14
 
